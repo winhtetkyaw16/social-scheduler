@@ -150,7 +150,7 @@ function YourChannels({
               aria-label={tip}
               aria-pressed={activeAccountId === row.id}
             >
-              <IdAvatar account={row.account} size={32} />
+              <IdAvatar account={row.account} size={28} />
               {row.reconnect ? <span className="snav-cdot" aria-hidden="true" /> : null}
             </button>
           );

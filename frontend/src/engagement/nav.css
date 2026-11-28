@@ -17,7 +17,7 @@
 .snav-logo { display: flex; align-items: center; gap: 8px; padding: 0 8px; margin-bottom: 32px; }
 .snav-brand {
   flex: none; display: flex; align-items: center; box-sizing: border-box;
-  height: var(--topbar-h, 56px); padding: 0 12px 0 16px; margin-bottom: 8px;
+  height: var(--topbar-h, 56px); padding: 0 12px 0 16px; margin-bottom: 4px;
   border-bottom: 1px solid var(--side-line);
 }
 .snav-brand .snav-logo { margin: 0; padding: 0; height: 100%; align-items: center; }
@@ -32,34 +32,41 @@
 .snav-collapse:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .snav-mark { width: 28px; height: 28px; border-radius: 6px; flex: none; }
 html.sb-collapsed { --sidebar-w: 64px; }
-.snav-side.is-collapsed .snav-brand { justify-content: center; padding: 0; margin-bottom: 4px; }
-.snav-rail-toggle { display: flex; justify-content: center; padding: 0 0 4px; }
+.snav-side.is-collapsed .snav-brand { justify-content: center; padding: 0; margin-bottom: 2px; }
+.snav-rail-toggle { display: flex; justify-content: center; padding: 0 0 2px; }
 .snav-side.is-collapsed .snav-scroll { padding: 0 8px 8px; scrollbar-width: none; }
-.snav-side.is-collapsed .snav-label { font-size: 0; line-height: 0; height: 1px; margin: 6px 6px; padding: 0; background: var(--side-line); }
+.snav-side.is-collapsed .snav-label { font-size: 0; line-height: 0; height: 1px; margin: 4px 6px; padding: 0; background: var(--side-line); }
 .snav-side.is-collapsed .snav-group:first-child .snav-label { display: none; }
-.snav-side.is-collapsed .snav-item { justify-content: center; padding: 0; height: 32px; position: relative; }
+.snav-side.is-collapsed .snav-item { justify-content: center; padding: 0; height: 30px; position: relative; }
 .snav-side.is-collapsed .snav-label-text { display: none; }
 .snav-side.is-collapsed .snav-badge {
   position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; text-align: center;
 }
 .snav-side.is-collapsed .snav-badge:not(.is-strong) { display: none; }
-.snav-side.is-collapsed .snav-chans { padding: 8px 0 10px; }
+.snav-side.is-collapsed .snav-chans { padding: 6px 0 8px; }
 .snav-side.is-collapsed .snav-chans .snav-label { display: none; }
 .snav-side.is-collapsed .snav-cgrid { flex-direction: column; align-items: center; gap: 6px; padding: 0; }
-.snav-side.is-collapsed .snav-me { flex-direction: column; justify-content: center; padding: 8px 0; gap: 4px; }
+.snav-side.is-collapsed .snav-me { flex-direction: column; justify-content: center; padding: 6px 0; gap: 2px; }
 .snav-side.is-collapsed .snav-me-name { display: none; }
 .snav-side.is-collapsed .snav-me-menu { left: 8px; right: auto; width: 200px; }
 
 
 /* nav */
-.snav-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 8px; scrollbar-width: thin; }
+/* Compact enough to fit without scrolling at laptop heights (down to ~600px); overflow stays as a
+   safety net for very short windows, with the scrollbar only shown on hover. */
+.snav-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 4px; scrollbar-width: none; }
+.snav-scroll::-webkit-scrollbar { width: 0; }
+.snav-scroll:hover { scrollbar-width: thin; }
+.snav-scroll:hover::-webkit-scrollbar { width: 6px; }
 .snav-nav { display: flex; flex-direction: column; }
 .snav-group { margin-bottom: 0; }
-.snav-label { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--side-label); padding: 0 8px; margin: 8px 0 2px; }
-.snav-group:first-child .snav-label { margin-top: 4px; }
+.snav-label { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--side-label); padding: 0 8px; margin: 6px 0 2px; }
+/* No "Workspace" title over the first group (Win, t281u); the list starts right under the logo row. */
+.snav-group:first-child .snav-label { display: none; }
+.snav-group:first-child { padding-top: 2px; }
 .snav-list { display: flex; flex-direction: column; gap: 0; }
 .snav-item {
-  height: 32px; padding: 0 8px; border-radius: 6px;
+  height: 30px; padding: 0 8px; border-radius: 6px;
   display: flex; align-items: center; gap: 10px;
   font-size: 14px; font-weight: 500; color: var(--side-text);
   text-decoration: none; transition: background-color 150ms, color 150ms;
@@ -83,11 +90,11 @@ html.sb-collapsed { --sidebar-w: 64px; }
 .snav-badge.is-strong { background: var(--primary); color: #fff; }
 
 /* your channels: avatar circles in a wrapping row (Buffer-style) */
-.snav-chans { flex: none; padding: 8px 12px 10px; }
-.snav-chans .snav-label { margin-top: 0; margin-bottom: 6px; }
-.snav-cgrid { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 6px; }
+.snav-chans { flex: none; padding: 6px 12px 8px; }
+.snav-chans .snav-label { margin-top: 0; margin-bottom: 4px; }
+.snav-cgrid { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 4px; }
 .snav-cbtn {
-  position: relative; width: 36px; height: 36px; flex: none; padding: 2px; border-radius: 50%;
+  position: relative; width: 32px; height: 32px; flex: none; padding: 2px; border-radius: 50%;
   display: inline-grid; place-items: center; border: 0; background: transparent; cursor: pointer;
   box-shadow: 0 0 0 2px transparent; transition: box-shadow 150ms, background-color 150ms;
 }
@@ -98,7 +105,7 @@ html.sb-collapsed { --sidebar-w: 64px; }
 .snav-cbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .snav-cdot { position: absolute; top: 0; right: 0; width: 10px; height: 10px; border-radius: 50%; background: #EF4444; box-shadow: 0 0 0 2px var(--side); }
 .snav-cadd-btn, .snav-cmore-btn {
-  width: 32px; height: 32px; margin: 2px; padding: 0; border: 1.5px dashed var(--side-label); color: var(--side-text);
+  width: 28px; height: 28px; margin: 2px; padding: 0; border: 1.5px dashed var(--side-label); color: var(--side-text);
   font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .snav-cmore-btn { border-style: solid; border-color: var(--side-line); background: var(--side-badge); }
@@ -107,7 +114,7 @@ html.sb-collapsed { --sidebar-w: 64px; }
 }
 
 /* user footer */
-.snav-me { position: relative; border-top: 1px solid var(--side-line); padding: 8px 12px; display: flex; align-items: center; gap: 10px; flex: none; }
+.snav-me { position: relative; border-top: 1px solid var(--side-line); padding: 6px 12px; display: flex; align-items: center; gap: 10px; flex: none; }
 .snav-me .avatar { color: #F1F5F9 !important; }
 .snav-me-name { flex: 1; min-width: 0; }
 .snav-me-name b { display: block; font-weight: 500; color: var(--side-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 20px; }

@@ -1,4 +1,18 @@
 /** @type {import('tailwindcss').Config} */
+// Tailwind's blue scale; the accent is blue-600 (#2563EB).
+const BLUE = {
+  50: "#EFF6FF",
+  100: "#DBEAFE",
+  200: "#BFDBFE",
+  300: "#93C5FD",
+  400: "#60A5FA",
+  500: "#3B82F6",
+  600: "#2563EB",
+  700: "#1D4ED8",
+  800: "#1E40AF",
+  900: "#1E3A8A",
+  950: "#172554",
+};
 export default {
   darkMode: "class",
   content: ["./frontend/index.html", "./frontend/src/**/*.{js,jsx,ts,tsx}"],
@@ -10,21 +24,25 @@ export default {
       },
       // SocialCastly design tokens (see frontend/src/theme/tokens.css)
       colors: {
-        // Legacy screens still use slate-*; map it onto the token greys so light and dark
-        // match tokens.css (bg #F9FAFB/#0B0F19, surface #FFF/#111827, border #E5E7EB/#1F2937).
+        // Legacy screens use slate-*: real Tailwind slate, so light and dark match tokens.css
+        // (bg #F8FAFC/#020617, surface #FFF/#0F172A, border #E2E8F0/#1E293B).
         slate: {
-          50: "#F9FAFB",
-          100: "#F3F4F6",
-          200: "#E5E7EB",
-          300: "#D1D5DB",
-          400: "#9CA3AF",
-          500: "#6B7280",
-          600: "#4B5563",
-          700: "#374151",
-          800: "#1F2937",
-          900: "#111827",
-          950: "#0B0F19",
+          50: "#F8FAFC",
+          100: "#F1F5F9",
+          200: "#E2E8F0",
+          300: "#CBD5E1",
+          400: "#94A3B8",
+          500: "#64748B",
+          600: "#475569",
+          700: "#334155",
+          800: "#1E293B",
+          900: "#0F172A",
+          950: "#020617",
         },
+        // Blue-slate has one accent. Older markup that still says indigo/violet/purple gets blue.
+        indigo: BLUE,
+        violet: BLUE,
+        purple: BLUE,
         // Short token names for new markup (same variables as the sc-* names below).
         bg: "var(--bg)",
         surface: { DEFAULT: "var(--surface)", 2: "var(--surface-2)" },
@@ -72,20 +90,20 @@ export default {
         },
       },
       backgroundImage: { "primary-grad": "var(--grad)" },
-      // Two radii only: 8px (buttons, inputs) and 12px (cards, modals).
+      // Blue-slate radii: 8px (cards, buttons, inputs), 6px (pills, nav). 12px aliases now 8px.
       borderRadius: {
         lg: "8px",
-        xl: "12px",
-        "2xl": "12px",
-        "3xl": "12px",
+        xl: "8px",
+        "2xl": "8px",
+        "3xl": "8px",
         "sc-sm": "8px",
         "sc-md": "8px",
-        "sc-lg": "12px",
-        "sc-xl": "12px",
+        "sc-lg": "8px",
+        "sc-xl": "8px",
       },
-      spacing: { sidebar: "256px", topbar: "64px" },
+      spacing: { sidebar: "240px", topbar: "56px" },
       boxShadow: {
-        glow: "0 12px 40px rgba(79, 70, 229, .25)",
+        glow: "none",
         "sc-sm": "var(--shadow-sm)",
         "sc-md": "var(--shadow-md)",
         "sc-lg": "var(--shadow-lg)",

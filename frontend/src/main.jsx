@@ -114,10 +114,7 @@ import "./theme/design-scoped.css";
 import "./sc/sc-shell.css";
 import brandMark from "./assets/brand/socialcastly-mark-256.png";
 import {
-  Dashboard as ScDashboard,
-  Analytics as ScAnalytics,
   Settings as ScSettings,
-  Team as ScTeam,
   MediaLibrary as ScMedia,
   Onboarding as ScOnboarding,
   States as ScStates,
@@ -126,12 +123,21 @@ import { Avatar as ScAvatar, Ch as ScCh } from "./sc/ui.jsx";
 import { resolveApiBase, resolveApiOrigin } from "./apiBase.js";
 import { showsAppShell } from "./sessionGate.js";
 import { createEngagementClient } from "./api/engagement.js";
+import BlueSlateDashboard from "./bs/Dashboard.jsx";
+import BlueSlateAnalytics from "./bs/AnalyticsPage.jsx";
+import BlueSlateTeam from "./bs/TeamPage.jsx";
 import { countBadge, readXEnabled } from "./engagement/model.js";
 import PostDetailDrawer from "./engagement/PostDetailDrawer.jsx";
 import InboxPage from "./engagement/InboxPage.jsx";
 import { AppMenu, AppSidebar, AppTopbar } from "./engagement/AppNav.jsx";
 import "./engagement/engagement.css";
 import "./engagement/nav.css";
+import "./theme/preview-legacy.css";
+import "./bs/blue-slate.css";
+import "./bs/screens.css";
+import AccountPanel from "./bs/AccountPanel.jsx";
+import CommunityPage from "./bs/CommunityPage.jsx";
+import { navItemFor } from "./navModel.js";
 
 const API_BASE = resolveApiBase(import.meta.env);
 const API_ORIGIN = resolveApiOrigin(API_BASE, window.location.origin);
@@ -1628,6 +1634,8 @@ function App() {
   const [navOpts, setNavOpts] = useState(null);
   const [approvalItems, setApprovalItems] = useState([]);
   const [draftCount, setDraftCount] = useState(0);
+  // Account overview panel (opened from the sidebar "Your channels" list or a channel row).
+  const [accountPanelId, setAccountPanelId] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
   useBodyScrollLock(moreOpen);
   const [inboxUnread, setInboxUnread] = useState(0);
@@ -2330,6 +2338,11 @@ function App() {
   }
   function goToTab(rawTab, opts) {
     let tab = rawTab === "publish" ? "calendar" : rawTab === "insights" ? "analytics" : rawTab;
+    // Drafts lives under Queue now (Queue > Drafts tab).
+    if (tab === "drafts") {
+      tab = "queue";
+      opts = { ...(opts || {}), tab: "drafts" };
+    }
     if (tab === "billing" || tab === "notifications" || tab === "profile") {
       setSettingsTab(tab);
       tab = "settings";
@@ -2356,6 +2369,7 @@ function App() {
         "states",
         "biolink",
         "inbox",
+        "community",
       ].includes(tab)
     ) {
       if (["calendar", "week", "posts", "queue", "drafts", "approvals"].includes(tab)) {
@@ -2376,7 +2390,7 @@ function App() {
   function handleAuthenticated(result, submitted) {
     setSessionNotice("");
     const accessToken = result?.access_token;
-    if (!accessToken) throw new Error("The sign-in response did not include an access token.");
+    if (!accessToken) throw new Error("Sign-in didn’t finish. Please try again.");
     const nextUser = {
       full_name: result.full_name || submitted.full_name,
       workspace_name: result.workspace_name || submitted.workspace_name,
@@ -2489,7 +2503,8 @@ function App() {
     );
   }
 
-  async function saveAsDraft() {
+  async function saveAsDraft(options = {}) {
+    const forApproval = options?.forApproval === true;
     if (
       !caption.trim() &&
       !Object.values(captionsByAccount).some((value) => String(value || "").trim()) &&
@@ -2559,16 +2574,26 @@ function App() {
       };
       const draftKey = String(editingDraftId || "");
       if (draftKey.startsWith("local-")) removeLocalDraft(draftKey);
+      let savedDraft = null;
       if (draftKey && !draftKey.startsWith("local-")) {
-        await authenticatedFetch(`/publish/drafts/${draftKey}`, {
+        savedDraft = await authenticatedFetch(`/publish/drafts/${draftKey}`, {
           method: "PATCH",
           body: JSON.stringify(payload),
         });
       } else {
-        await authenticatedFetch("/publish/drafts", {
+        savedDraft = await authenticatedFetch("/publish/drafts", {
           method: "POST",
           body: JSON.stringify(payload),
         });
+      }
+      const savedId = savedDraft?.id || (draftKey && !draftKey.startsWith("local-") ? draftKey : "");
+      if (forApproval) {
+        if (!savedId) throw new Error("We saved your draft but couldn’t send it for approval. Open it from Queue → Drafts and try again.");
+        try {
+          await authenticatedFetch(`/publish/drafts/${savedId}/submit`, { method: "POST" });
+        } catch {
+          throw new Error("We saved your draft but couldn’t send it for approval. Open it from Queue → Drafts and try again.");
+        }
       }
       setEditingDraftId("");
       setFiles([]);
@@ -2600,13 +2625,17 @@ function App() {
         }).format(new Date(Date.now() + 60 * 60 * 1000)),
       );
       setTimeZone(localZone);
-      notify({
-        title: "Draft saved",
-        message: "It’s stored in your workspace under Publish → Drafts.",
-        kind: "success",
-      });
+      notify(
+        forApproval
+          ? { title: "Sent for approval", message: "It’s waiting in Approvals for a teammate to check.", kind: "success" }
+          : { title: "Draft saved", message: "It’s in Queue → Drafts.", kind: "success" },
+      );
+      if (forApproval) void loadWorkspace(token);
     } catch (error) {
-      notify({ title: "Couldn’t save draft", message: error.message || "Please try again." });
+      notify({
+        title: forApproval ? "Couldn’t send for approval" : "Couldn’t save draft",
+        message: error.message || "Please try again.",
+      });
     } finally {
       setUploadBusy(false);
       setSaving(false);
@@ -3295,8 +3324,7 @@ function App() {
     drafts: draftCount,
     approvals: approvalItems.length,
   };
-  const navActive = (id) =>
-    activeTab === id || (id === "calendar" && ["week", "posts"].includes(activeTab));
+  const navActive = (id) => navItemFor(activeTab) === id;
   const navCountsAll = { ...navCounts, inbox: inboxUnread };
   function openNav() {
     setMoreOpen(true);
@@ -3319,6 +3347,12 @@ function App() {
     dark,
     onToggleTheme: () => setDark((value) => !value),
     onSignOut: logout,
+    user,
+    accounts,
+    posts,
+    activeAccountId: accountPanelId,
+    onOpenAccount: (id) => setAccountPanelId(id),
+    onConnectChannel: () => connect(),
   };
   const publishViews = ["calendar", "week", "posts", "queue", "drafts", "approvals", "library"];
   const activeChannels = accounts.filter((account) => account.is_active !== false);
@@ -3338,6 +3372,10 @@ function App() {
             user={user}
             inboxUnread={inboxUnread}
             onOpenMenu={openNav}
+            posts={posts}
+            accounts={accounts}
+            onOpenPost={(post) => openPostDetails(post)}
+            onOpenAccount={(id) => setAccountPanelId(id)}
           />
 
           <div className="content">
@@ -3355,7 +3393,7 @@ function App() {
             )}
             {activeTab === "home" ? (
               <RenderErrorBoundary scope="Dashboard">
-                <ScDashboard
+                <BlueSlateDashboard
                   user={user}
                   accounts={accounts}
                   posts={posts}
@@ -3364,7 +3402,14 @@ function App() {
                   openStudio={openStudio}
                   onRetryPost={retryQueuedPost}
                   request={authenticatedFetch}
+                  client={engagementClient}
                   onOpenPost={(p) => openPostDetails(p)}
+                  onOpenAccount={(id) => setAccountPanelId(id)}
+                  onReconnect={(account) => {
+                    const channel = CHANNELS.find((item) => item.id === account?.platform);
+                    if (channel) connect(channel, { reauthId: account.platform_account_id });
+                    else goToTab("accounts");
+                  }}
                   onPostDeleted={handlePostDeleted}
                 />
               </RenderErrorBoundary>
@@ -3414,14 +3459,20 @@ function App() {
               </RenderErrorBoundary>
             ) : activeTab === "analytics" ? (
               <RenderErrorBoundary scope="Analytics">
-                <ScAnalytics posts={posts} accounts={accounts} />
+                <BlueSlateAnalytics
+                  posts={posts}
+                  accounts={accounts}
+                  client={engagementClient}
+                  onOpenPost={(p) => openPostDetails(p)}
+                  onOpenAccount={(id) => setAccountPanelId(id)}
+                />
               </RenderErrorBoundary>
             ) : activeTab === "media" ? (
               <RenderErrorBoundary scope="Media library">
                 <ScMedia request={authenticatedFetch} onUseAsset={selectedAccounts.length ? useLibraryAsset : undefined} />
               </RenderErrorBoundary>
             ) : activeTab === "team" ? (
-              <ScTeam user={user} accounts={accounts} />
+              <BlueSlateTeam user={user} accounts={accounts} />
             ) : activeTab === "settings" ? (
               <ScSettings
                 tab={settingsTab}
@@ -3447,6 +3498,10 @@ function App() {
               <RenderErrorBoundary scope="Bio Link dashboard">
                 <BioLinkDashboard user={user} accounts={accounts} posts={posts} />
               </RenderErrorBoundary>
+            ) : activeTab === "community" ? (
+              <RenderErrorBoundary scope="Community">
+                <CommunityPage />
+              </RenderErrorBoundary>
             ) : activeTab === "accounts" ? (
               <>
                 <ManageAccounts
@@ -3459,6 +3514,7 @@ function App() {
                   onChanged={() => loadWorkspace(token)}
                   ChannelBrandImage={ChannelBrandImage}
                   publishablePlatforms={PUBLISHABLE_PLATFORMS}
+                  onOpenAccount={(id) => setAccountPanelId(id)}
                 />
               </>
             ) : (
@@ -3533,7 +3589,10 @@ function App() {
                     saving={saving}
                     uploadBusy={uploadBusy}
                     loadingAccounts={loadingAccounts}
-                    saveAsDraft={saveAsDraft}
+                    saveAsDraft={() => saveAsDraft()}
+                    saveForApproval={() => saveAsDraft({ forApproval: true })}
+                    posts={posts}
+                    client={engagementClient}
                     submit={(m) => {
                       setScheduleMode(m);
                       void createPost({ preventDefault() {} }, m);
@@ -3634,6 +3693,34 @@ function App() {
         error={connectError}
       />
       <Toast toast={toast} onClose={() => setToast(null)} />
+      {accountPanelId ? (
+        <RenderErrorBoundary scope="Account overview" compact>
+          <AccountPanel
+            accountId={accountPanelId}
+            accounts={accounts}
+            posts={posts}
+            client={engagementClient}
+            request={authenticatedFetch}
+            onSwitch={(id) => setAccountPanelId(id)}
+            onClose={() => setAccountPanelId("")}
+            onOpenPost={(post, options) => {
+              setAccountPanelId("");
+              openPostDetails(post, options);
+            }}
+            onReconnect={(account) => {
+              setAccountPanelId("");
+              const channel = CHANNELS.find((item) => item.id === account?.platform);
+              if (channel) connect(channel, { reauthId: account.platform_account_id });
+              else goToTab("accounts");
+            }}
+            onRefresh={() => void loadWorkspace(token)}
+            onCreatePost={() => {
+              setAccountPanelId("");
+              openStudio();
+            }}
+          />
+        </RenderErrorBoundary>
+      ) : null}
       {detailPostId ? (
         <PostDetailDrawer
           post={posts.find((item) => item.id === detailPostId) || null}

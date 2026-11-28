@@ -959,7 +959,7 @@ export default function InboxPage({
           {banners.map((banner) => (
             <div className="eng-banner" key={banner.id}>
               <span className="eng-banner-icon">
-                <TriangleAlert size={20} />
+                <TriangleAlert size={16} />
               </span>
               <div style={{ flex: 1 }}>
                 <h3>
@@ -970,7 +970,7 @@ export default function InboxPage({
               </div>
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-secondary btn-sm"
                 onClick={() => onReconnect?.(banner.network)}
               >
                 {banner.button}

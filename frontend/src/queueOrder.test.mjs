@@ -30,3 +30,39 @@ test("published uses published_at for grouping", () => {
   );
   assert.equal(g[0][1].d.getDate(), 3);
 });
+
+import { normalizeQueueTab, orderKeyFor, slotsByWeekday, withOpenSlots } from "./queueOrder.js";
+
+test("normalizeQueueTab maps old tab names onto the new ones", () => {
+  assert.equal(normalizeQueueTab("scheduled"), "queue");
+  assert.equal(normalizeQueueTab("queued"), "queue");
+  assert.equal(normalizeQueueTab("published"), "sent");
+  assert.equal(normalizeQueueTab("failed"), "failed");
+  assert.equal(normalizeQueueTab("drafts"), "drafts");
+  assert.equal(normalizeQueueTab(undefined), "queue");
+  assert.equal(orderKeyFor("sent"), "published");
+});
+
+test("withOpenSlots merges open posting times into days in time order", () => {
+  const posts = [{ id: "p", scheduled_at: "2026-12-01T05:00:00Z" }];
+  const groups = groupQueuePosts(posts, "scheduled");
+  const merged = withOpenSlots(groups, [
+    { scheduled_at: "2026-12-01T02:00:00Z", connected_account_id: "a" },
+    { scheduled_at: "2026-12-03T02:00:00Z", connected_account_id: "a" },
+  ]);
+  assert.equal(merged.length, 2);
+  assert.equal(merged[0][1].items[0].open, true);
+  assert.equal(merged[0][1].items[1].id, "p");
+  assert.equal(merged[1][1].items.length, 1);
+});
+
+test("slotsByWeekday groups and sorts times", () => {
+  const out = slotsByWeekday([
+    { weekday: 0, time_local: "12:30" },
+    { weekday: 0, time_local: "09:00" },
+    { weekday: 6, time_local: "10:00" },
+  ]);
+  assert.equal(out.length, 7);
+  assert.deepEqual(out[0].times, ["09:00", "12:30"]);
+  assert.deepEqual(out[5].times, []);
+});

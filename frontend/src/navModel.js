@@ -1,5 +1,6 @@
-/** Sidebar order and badge rules from the nav spec. No React. */
+/** Sidebar order, badge rules and the "Your channels" list (blue-slate spec). No React. */
 
+// Drafts lives under Queue (Queue > Drafts tab) and Media library is no longer in the nav.
 export const NAV_GROUPS = [
   {
     label: "Workspace",
@@ -8,7 +9,6 @@ export const NAV_GROUPS = [
       { id: "studio", label: "Create post", icon: "plus" },
       { id: "calendar", label: "Calendar", icon: "calendar" },
       { id: "queue", label: "Queue", icon: "list" },
-      { id: "drafts", label: "Drafts", icon: "file-text" },
       { id: "approvals", label: "Approvals", icon: "check-circle" },
       { id: "inbox", label: "Inbox", icon: "inbox" },
     ],
@@ -18,7 +18,6 @@ export const NAV_GROUPS = [
     label: "Manage",
     items: [
       { id: "accounts", label: "Channels", icon: "share-2" },
-      { id: "media", label: "Media library", icon: "image" },
       { id: "team", label: "Team", icon: "users" },
       { id: "settings", label: "Settings", icon: "sliders-horizontal" },
     ],
@@ -31,6 +30,13 @@ export const NAV_GROUPS = [
     ],
   },
 ];
+
+/** Which sidebar item lights up for a screen that has no item of its own. */
+export function navItemFor(tab) {
+  if (tab === "drafts") return "queue";
+  if (tab === "week" || tab === "posts") return "calendar";
+  return tab;
+}
 
 export function navBadge(id, counts = {}) {
   const n = Number(counts[id]) || 0;
@@ -48,7 +54,66 @@ export function unreadAfterMarkAllRead() {
   return 0;
 }
 
-/** Desktop items are 36px. The phone and tablet drawer uses 40px. */
+/** Desktop items are 32px. The phone and tablet drawer uses 40px. */
 export function navItemHeight(tier) {
-  return tier === "desktop" ? 36 : 40;
+  return tier === "desktop" ? 32 : 40;
+}
+
+const NETWORK_NAMES = {
+  instagram: "Instagram",
+  facebook: "Facebook Page",
+  x: "X",
+  twitter: "X",
+  linkedin: "LinkedIn",
+  tiktok: "TikTok",
+  youtube: "YouTube",
+  threads: "Threads",
+  pinterest: "Pinterest",
+};
+const NETWORK_ORDER = ["instagram", "facebook", "x", "linkedin", "tiktok", "youtube", "threads", "pinterest"];
+const WAITING = new Set(["scheduled", "queued", "publishing"]);
+
+/**
+ * Rows for the sidebar "Your channels" list: active accounts in network order, each with the
+ * number of posts still waiting to go out and whether it needs reconnecting. The first `limit`
+ * rows are shown; `more` is how many are folded under "+N more".
+ * When one network has several accounts the account name is shown instead of the network name.
+ */
+export function sidebarChannels(accounts = [], posts = [], limit = 6) {
+  const active = (Array.isArray(accounts) ? accounts : []).filter(
+    (account) => account && account.is_active !== false,
+  );
+  const perNetwork = active.reduce((acc, account) => {
+    acc[account.platform] = (acc[account.platform] || 0) + 1;
+    return acc;
+  }, {});
+  const waiting = (Array.isArray(posts) ? posts : []).reduce((acc, post) => {
+    if (post && WAITING.has(post.status)) {
+      acc[post.connected_account_id] = (acc[post.connected_account_id] || 0) + 1;
+    }
+    return acc;
+  }, {});
+  const rank = (platform) => {
+    const index = NETWORK_ORDER.indexOf(platform);
+    return index === -1 ? NETWORK_ORDER.length : index;
+  };
+  const rows = active
+    .slice()
+    .sort(
+      (a, b) =>
+        rank(a.platform) - rank(b.platform) ||
+        String(a.account_name || "").localeCompare(String(b.account_name || "")),
+    )
+    .map((account) => ({
+      id: account.id,
+      account,
+      label:
+        perNetwork[account.platform] > 1
+          ? account.account_name || NETWORK_NAMES[account.platform] || account.platform
+          : NETWORK_NAMES[account.platform] || account.account_name || account.platform,
+      scheduled: waiting[account.id] || 0,
+      reconnect: Boolean(account.needs_reconnect),
+    }));
+  const max = Math.max(0, Number(limit) || 0);
+  return { rows: rows.slice(0, max), hidden: rows.slice(max), more: Math.max(0, rows.length - max) };
 }

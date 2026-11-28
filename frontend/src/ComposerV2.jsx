@@ -41,7 +41,10 @@ import {
   networkNoun,
 } from "./accountCaptions.js";
 import EmojiPicker from "./EmojiPicker.jsx";
-import PublishBar from "./sc/PublishBar.jsx";
+import PublishBar, { ScheduleButton, useNextQueueSlot } from "./sc/PublishBar.jsx";
+import ChannelPicker from "./bs/ChannelPicker.jsx";
+import useInsights from "./bs/useInsights.js";
+import { bestTimes } from "./bs/dashboardModel.js";
 import PostPreview from "./PostPreviews.jsx";
 import { ChannelFormatSelector, PlatformSettingsPopover } from "./ComposerChannelEditor.jsx";
 import { mediaKeyOf, summarize } from "./mediaRules.js";
@@ -199,6 +202,10 @@ export default function ComposerV2(props) {
     setAccountMediaKeys = () => {},
     applyMediaFix = () => ({ count: 0, undo() {} }),
     applyMediaAction = () => {},
+    posts = [],
+    client = null,
+    saveForApproval = null,
+    subtitle = "",
   } = props;
   const [tab, setTab] = useState("all"); // "all" or a network key (one caption tab per network)
   const [sub, setSub] = useState({}); // network -> "net" | account id being edited inside that tab
@@ -322,6 +329,12 @@ export default function ComposerV2(props) {
     const acc = g?.accounts.find((a) => a.id === sub[p]) || g?.accounts[0];
     if (acc) setPreviewId(acc.id);
   }
+  // Network tabs are always shown; opening one switches to per-channel captions, which fall
+  // back to the Original caption until something is changed (resolveCaption).
+  function openNetTab(p) {
+    if (captionMode !== "custom") changeCaptionMode("custom");
+    openTab(p);
+  }
   function pickSub(p, k) {
     setSub((c) => ({ ...c, [p]: k }));
     if (k !== "net") setPreviewId(k);
@@ -380,6 +393,25 @@ export default function ComposerV2(props) {
   }
   // Every publish action is disabled while a blocking error remains (Save draft stays enabled).
   const block = publishBlock({ channelWarnings, mediaReport });
+  const queueSlot = useNextQueueSlot({
+    request,
+    accounts: selectedAccounts,
+    timeZone,
+    enabled: publishMode === "queue",
+  });
+  const published = useMemo(
+    () =>
+      (posts || [])
+        .filter((p) => p?.status === "published")
+        .sort((a, b) => new Date(b.published_at || b.scheduled_at) - new Date(a.published_at || a.scheduled_at)),
+    [posts],
+  );
+  const { snaps } = useInsights(client, published, { limit: 60 });
+  const bestTime = useMemo(() => {
+    const best = bestTimes(published, snaps, { minPosts: 8 });
+    const top = best.ready ? best.top[0] : null;
+    return top ? { day: top.day, hour: 6 + top.slot * 2, lift: top.lift } : null;
+  }, [published, snaps]);
   // Specific media errors, always visible (not only under Review), grouped across accounts.
   const mediaErrors = useMemo(() => blockingGroups(mediaReport), [mediaReport]);
   const guardedSubmit = (m) => {
@@ -457,16 +489,35 @@ export default function ComposerV2(props) {
   return (
     <section className="c2 animate-fade-up">
       <div className="page-head c2-head">
-        <h1>Create post</h1>
+        <div>
+          <h1>Create post</h1>
+          <p>{subtitle || "Write it once, then adjust it for each channel."}</p>
+        </div>
         <div className="row" style={{ gap: 8 }}>
+          {onDiscard ? (
+            <button type="button" className="btn btn-ghost c2-hdiscard" onClick={onDiscard} disabled={busy}>
+              Discard
+            </button>
+          ) : null}
           <button
             type="button"
-            className="btn btn-ghost c2-m-draft"
+            className="btn btn-secondary c2-hdraft"
             onClick={() => void saveAsDraft()}
             disabled={busy}
           >
+            <FileText size={15} />
             Save draft
           </button>
+          <ScheduleButton
+            mode={publishMode}
+            setMode={setPublishMode}
+            busy={busy}
+            blocked={block.blocked}
+            blockHint={block.hint}
+            noSlots={publishMode === "queue" && queueSlot.none}
+            onSubmit={guardedSubmit}
+            onApproval={() => (saveForApproval ? void saveForApproval() : void saveAsDraft())}
+          />
         </div>
       </div>
       <div className="c2-grid">
@@ -477,65 +528,13 @@ export default function ComposerV2(props) {
             guardedSubmit(publishMode);
           }}
         >
-          <div className="c2-body">
-            <div className="c2-chips" aria-label="Publish to">
-              {active.map((a) => {
-                const on = selectedIds.includes(a.id);
-                const hd = needsHandle(a, active);
-                return (
-                  <button
-                    type="button"
-                    key={a.id}
-                    className={`chip2 ${on ? "on" : ""}`}
-                    aria-pressed={on}
-                    onClick={() => toggleAccount(a.id)}
-                    title={`${accountDisplayName(a)} · ${accountHandle(a)} · ${netName(a)}`}
-                  >
-                    <IdAvatar account={a} size={24} />
-                    <span className="nm">
-                      {accountDisplayName(a)}
-                      {hd && <span className="hd">{accountHandle(a)}</span>}
-                    </span>
-                    {on && (
-                      <span className="ck">
-                        <Check size={9} strokeWidth={3.5} />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                className="btn btn-ghost btn-icon btn-sm"
-                aria-label="Connect a channel"
-                onClick={() => connect()}
-              >
-                <Plus size={16} />
-              </button>
-              {!active.length && (
-                <span className="sm muted">Connect a channel to start publishing.</span>
-              )}
-            </div>
-            <div className="seg2" role="group" aria-label="Caption mode">
-              <a
-                role="button"
-                tabIndex={0}
-                className={captionMode !== "custom" ? "active" : ""}
-                onClick={() => changeCaptionMode("universal")}
-              >
-                <span className="c2-d">Same caption everywhere</span>
-                <span className="c2-m">Same caption</span>
-              </a>
-              <a
-                role="button"
-                tabIndex={0}
-                className={captionMode === "custom" ? "active" : ""}
-                onClick={() => changeCaptionMode("custom")}
-              >
-                <span className="c2-d">Customize per channel</span>
-                <span className="c2-m">Per channel</span>
-              </a>
-            </div>
+          <ChannelPicker
+            accounts={accounts}
+            selectedIds={selectedIds}
+            toggleAccount={toggleAccount}
+            connect={connect}
+          />
+          <div className="c2-body card">
             {needsTitle && (
               <input
                 className="c2-title"
@@ -546,7 +545,7 @@ export default function ComposerV2(props) {
               />
             )}
             <div className="ed">
-              {captionMode === "custom" && groups.length > 0 && (
+              {groups.length > 0 && (
                 <div className="ctabs" role="tablist" aria-label="Caption per network">
                   <a
                     role="tab"
@@ -561,8 +560,7 @@ export default function ComposerV2(props) {
                       }
                     }}
                   >
-                    <LayoutGrid size={15} />
-                    Default
+                    Original
                   </a>
                   {groups.map((g) => {
                     const p = g.platform;
@@ -581,11 +579,11 @@ export default function ComposerV2(props) {
                         tabIndex={0}
                         key={p}
                         className={tab === p ? "active" : ""}
-                        onClick={() => openTab(p)}
+                        onClick={() => openNetTab(p)}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
-                            openTab(p);
+                            openNetTab(p);
                           }
                         }}
                         title={
@@ -1283,12 +1281,6 @@ export default function ComposerV2(props) {
             blocked={block.blocked}
             blockHint={block.hint}
             mode={publishMode}
-            setMode={setPublishMode}
-            busy={busy}
-            submit={guardedSubmit}
-            saveAsDraft={saveAsDraft}
-            whenText={whenText}
-            zoneText={zoneLabel(timeZone)}
             date={date}
             setDate={setDate}
             time={time}
@@ -1297,10 +1289,10 @@ export default function ComposerV2(props) {
             setTimeZone={setTimeZone}
             timezones={timezones}
             minDate={minDate}
-            request={request}
             selectedAccounts={selectedAccounts}
             onSetupQueue={onSetupQueue}
-            onDiscard={onDiscard}
+            queue={queueSlot}
+            bestTime={bestTime}
           />
         </form>
         <aside className="c2-pv">

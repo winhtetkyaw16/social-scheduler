@@ -621,3 +621,11 @@ test("manual sync still reloads UI data after success", async () => {
   assert.deepEqual(result, { deleted: false });
   assert.deepEqual(refreshes, [{ deleted: false }]);
 });
+
+import { postWhenLabel } from "./engagement/model.js";
+test("postWhenLabel says scheduled, published or couldn't post", () => {
+  assert.match(postWhenLabel({ status: "published", published_at: "2026-11-10T09:00:00Z" }), /^Published /);
+  assert.match(postWhenLabel({ status: "scheduled", scheduled_at: "2026-11-10T09:00:00Z" }), /^Scheduled for /);
+  assert.match(postWhenLabel({ status: "failed", scheduled_at: "2026-11-10T09:00:00Z" }), /^Couldn’t post · /);
+  assert.equal(postWhenLabel(null), "");
+});

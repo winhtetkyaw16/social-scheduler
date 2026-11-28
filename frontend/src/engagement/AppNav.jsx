@@ -1,20 +1,24 @@
-// Desktop sidebar, desktop top bar, and the phone/tablet menu drawer.
-import React from "react";
+// Desktop sidebar, desktop top bar, and the phone/tablet menu drawer (blue-slate shell).
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart3,
   Bell,
   CalendarDays,
   CheckCircle,
+  ChevronDown,
+  ChevronsUpDown,
   FileText,
   Home,
-  Image as ImageIcon,
   Inbox,
   Link2,
   List,
+  LogOut,
   Menu,
   MessageSquare,
   Moon,
+  MoreHorizontal,
   Plus,
+  Search,
   Settings2,
   Share2,
   SlidersHorizontal,
@@ -24,8 +28,10 @@ import {
 } from "lucide-react";
 import lockupLight from "../assets/brand/socialcastly-lockup-light.png";
 import lockupDark from "../assets/brand/socialcastly-lockup-dark.png";
-import { Avatar } from "../sc/ui.jsx";
-import { NAV_GROUPS, menuUnreadDot, navBadge } from "../navModel.js";
+import { Avatar, IdAvatar, accountDisplayName } from "../sc/ui.jsx";
+import { networkLabel } from "../accountCaptions.js";
+import { NAV_GROUPS, menuUnreadDot, navBadge, sidebarChannels } from "../navModel.js";
+import { searchWorkspace } from "../bs/search.js";
 
 const ICONS = {
   home: Home,
@@ -37,14 +43,13 @@ const ICONS = {
   inbox: Inbox,
   "bar-chart": BarChart3,
   "share-2": Share2,
-  image: ImageIcon,
   users: Users,
   "sliders-horizontal": SlidersHorizontal,
   link: Link2,
   "message-square": MessageSquare,
 };
 
-// Same lockup images and sizes the app used before this nav.
+// Same lockup images the app used before; shown on the phone top bar and drawer.
 export function BrandLockup({ size = "xl" }) {
   const height = size === "base" ? 26 : 30;
   return (
@@ -77,7 +82,7 @@ function NavList({ counts, activeId, isActive, mobile, onNavigate }) {
                     onNavigate(item.id);
                   }}
                 >
-                  <Icon size={16} strokeWidth={2} />
+                  <Icon size={16} strokeWidth={1.75} />
                   <span className="snav-label-text">{item.label}</span>
                   {badge ? (
                     <span className={`snav-badge${badge.strong ? " is-strong" : ""}`}>{badge.text}</span>
@@ -92,23 +97,123 @@ function NavList({ counts, activeId, isActive, mobile, onNavigate }) {
   );
 }
 
-function WorkspaceCard({ workspace, channels, scheduled, dark, onToggleTheme, onSignOut }) {
-  const channelLabel = `${channels} channel${channels === 1 ? "" : "s"}`;
+function WorkspaceSwitcher({ workspace, channels }) {
+  const name = workspace || "My Workspace";
   return (
-    <div className="snav-card">
-      <b>{workspace || "My Workspace"}</b>
-      <p>
-        {channelLabel} · {scheduled} scheduled
-      </p>
-      <div className="snav-card-row">
-        <button type="button" className="snav-mini" onClick={onToggleTheme} aria-label={`Switch to ${dark ? "light" : "dark"} theme`}>
-          {dark ? <Sun size={14} strokeWidth={2} /> : <Moon size={14} strokeWidth={2} />}
-          {dark ? "Light" : "Dark"}
+    <div className="snav-ws" title={name}>
+      <span className="snav-ws-tile" aria-hidden="true">
+        {name.trim().charAt(0).toUpperCase() || "S"}
+      </span>
+      <span className="snav-ws-name">
+        <b>{name}</b>
+        <span>
+          {channels} channel{channels === 1 ? "" : "s"}
+        </span>
+      </span>
+      <ChevronsUpDown size={14} strokeWidth={1.75} aria-hidden="true" />
+    </div>
+  );
+}
+
+/** Compact list of connected accounts; clicking a row opens the Account overview panel. */
+function YourChannels({ accounts, posts, activeAccountId, onOpenAccount, onConnectChannel }) {
+  const [expanded, setExpanded] = useState(false);
+  const { rows, hidden, more } = useMemo(() => sidebarChannels(accounts, posts, 6), [accounts, posts]);
+  const shown = expanded ? [...rows, ...hidden] : rows;
+  return (
+    <div className="snav-chans" aria-label="Your channels">
+      <div className="snav-label">Your channels</div>
+      {shown.map((row) => (
+        <button
+          type="button"
+          key={row.id}
+          data-bs="side-channel"
+          className={`snav-crow${activeAccountId === row.id ? " is-on" : ""}`}
+          onClick={() => onOpenAccount?.(row.id)}
+          title={`${accountDisplayName(row.account)} · ${networkLabel(row.account.platform)}`}
+        >
+          <span className="snav-cav">
+            <IdAvatar account={row.account} size={24} />
+            {row.reconnect ? <span className="snav-cdot" aria-hidden="true" /> : null}
+          </span>
+          <span className="snav-cname">{row.label}</span>
+          {row.reconnect ? (
+            <span className="snav-crec">Reconnect</span>
+          ) : row.scheduled ? (
+            <span className="snav-ccount" aria-label={`${row.scheduled} waiting to go out`}>
+              {row.scheduled}
+            </span>
+          ) : null}
         </button>
-        <button type="button" className="snav-mini is-ghost" onClick={onSignOut}>
-          Sign out
+      ))}
+      {more > 0 ? (
+        <button type="button" className="snav-cmore" onClick={() => setExpanded((value) => !value)}>
+          {expanded ? "Show less" : `+${more} more`}
+          <ChevronDown
+            size={14}
+            strokeWidth={1.75}
+            style={{ transform: expanded ? "rotate(180deg)" : "none" }}
+            aria-hidden="true"
+          />
         </button>
-      </div>
+      ) : null}
+      <button type="button" className="snav-cadd" onClick={() => onConnectChannel?.()}>
+        <Plus size={14} strokeWidth={2} />
+        Connect a channel
+      </button>
+    </div>
+  );
+}
+
+function UserFooter({ user, dark, onToggleTheme, onSignOut, onSettings }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (event) => {
+      if (!ref.current?.contains(event.target)) setOpen(false);
+    };
+    const esc = (event) => event.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const name = user?.full_name || "Workspace member";
+  return (
+    <div className="snav-me" ref={ref}>
+      <Avatar name={name} size={28} color="#334155" />
+      <span className="snav-me-name">
+        <b>{name}</b>
+        <span>Owner</span>
+      </span>
+      <button
+        type="button"
+        className="snav-me-more"
+        aria-label="Account menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <MoreHorizontal size={16} strokeWidth={1.75} />
+      </button>
+      {open ? (
+        <div className="snav-me-menu" role="menu">
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); onSettings?.(); }}>
+            <Settings2 size={14} strokeWidth={1.75} />
+            Settings
+          </button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); onToggleTheme?.(); }}>
+            {dark ? <Sun size={14} strokeWidth={1.75} /> : <Moon size={14} strokeWidth={1.75} />}
+            {dark ? "Light theme" : "Dark theme"}
+          </button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); onSignOut?.(); }}>
+            <LogOut size={14} strokeWidth={1.75} />
+            Sign out
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -116,12 +221,105 @@ function WorkspaceCard({ workspace, channels, scheduled, dark, onToggleTheme, on
 export function AppSidebar(props) {
   return (
     <aside className="sidebar sc-sidebar snav-side">
-      <BrandLockup />
-      <nav aria-label="Main navigation">
+      <WorkspaceSwitcher workspace={props.workspace} channels={props.channels} />
+      <nav aria-label="Main navigation" className="snav-scroll">
         <NavList {...props} mobile={false} />
       </nav>
-      <WorkspaceCard {...props} />
+      <YourChannels {...props} />
+      <UserFooter
+        user={props.user}
+        dark={props.dark}
+        onToggleTheme={props.onToggleTheme}
+        onSignOut={props.onSignOut}
+        onSettings={() => props.onNavigate?.("settings")}
+      />
     </aside>
+  );
+}
+
+/** Search posts and channels already loaded in the workspace. */
+function TopSearch({ posts, accounts, onOpenPost, onOpenAccount }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const input = useRef(null);
+  const box = useRef(null);
+  const results = useMemo(() => searchWorkspace(query, posts, accounts), [query, posts, accounts]);
+  useEffect(() => {
+    const onKey = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        input.current?.focus();
+        setOpen(true);
+      }
+    };
+    const close = (event) => {
+      if (!box.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", close);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", close);
+    };
+  }, []);
+  const showList = open && query.trim().length > 0;
+  return (
+    <div className="snav-search" ref={box}>
+      <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+      <input
+        ref={input}
+        type="search"
+        value={query}
+        placeholder="Search posts, channels"
+        aria-label="Search posts and channels"
+        onFocus={() => setOpen(true)}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setOpen(true);
+        }}
+        onKeyDown={(event) => event.key === "Escape" && setOpen(false)}
+      />
+      <kbd>⌘K</kbd>
+      {showList ? (
+        <div className="snav-search-pop" role="listbox">
+          {results.channels.length === 0 && results.posts.length === 0 ? (
+            <p className="snav-search-empty">Nothing matches “{query.trim()}”.</p>
+          ) : null}
+          {results.channels.length ? <div className="snav-search-h">Channels</div> : null}
+          {results.channels.map((account) => (
+            <button
+              type="button"
+              key={account.id}
+              role="option"
+              onClick={() => {
+                setOpen(false);
+                onOpenAccount?.(account.id);
+              }}
+            >
+              <IdAvatar account={account} size={20} />
+              <span className="grow">{accountDisplayName(account)}</span>
+              <span className="snav-search-m">{networkLabel(account.platform)}</span>
+            </button>
+          ))}
+          {results.posts.length ? <div className="snav-search-h">Posts</div> : null}
+          {results.posts.map(({ post, account }) => (
+            <button
+              type="button"
+              key={post.id}
+              role="option"
+              onClick={() => {
+                setOpen(false);
+                onOpenPost?.(post);
+              }}
+            >
+              {account ? <IdAvatar account={account} size={20} /> : null}
+              <span className="grow snav-search-t">{post.content || "Untitled post"}</span>
+              <span className="snav-search-m">{post.status}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -134,6 +332,10 @@ export function AppTopbar({
   user,
   inboxUnread,
   onOpenMenu,
+  posts = [],
+  accounts = [],
+  onOpenPost,
+  onOpenAccount,
 }) {
   return (
     <header className="topbar snav-top">
@@ -144,6 +346,7 @@ export function AppTopbar({
       <span className="snav-mlogo">
         <BrandLockup size="base" />
       </span>
+      <TopSearch posts={posts} accounts={accounts} onOpenPost={onOpenPost} onOpenAccount={onOpenAccount} />
       <div className="snav-desk">
         <button
           type="button"
@@ -151,40 +354,34 @@ export function AppTopbar({
           aria-label={`Switch to ${dark ? "light" : "dark"} theme`}
           onClick={onToggleTheme}
         >
-          {dark ? <Sun size={18} strokeWidth={2} /> : <Moon size={18} strokeWidth={2} />}
+          {dark ? <Sun size={16} strokeWidth={1.75} /> : <Moon size={16} strokeWidth={1.75} />}
         </button>
         <button type="button" className="snav-icon" aria-label="Notifications" onClick={onNotifications}>
-          <Bell size={18} strokeWidth={2} />
+          <Bell size={16} strokeWidth={1.75} />
+          {menuUnreadDot(inboxUnread) ? <span className="snav-dot" /> : null}
         </button>
-        <button type="button" className="btn btn-primary" onClick={onNewPost}>
+        <button type="button" className="btn btn-primary snav-new" onClick={onNewPost}>
           <Plus size={16} strokeWidth={2} />
           New post
         </button>
         <a
           href="#settings"
           className="snav-account"
+          aria-label="Your account"
+          title={user?.full_name || "Your account"}
           onClick={(event) => {
             event.preventDefault();
             onAccount();
           }}
         >
-          <Avatar name={user?.full_name || "W"} size={32} />
-          <div>
-            <b>{user?.full_name || "Workspace member"}</b>
-            <span>{user?.workspace_name || "Workspace"}</span>
-          </div>
+          <Avatar name={user?.full_name || "W"} size={28} color="#CBD5E1" />
         </a>
       </div>
       <div className="snav-mob">
         <button type="button" className="snav-icon" aria-label="Notifications" onClick={onNotifications}>
           <Bell size={20} strokeWidth={2} />
         </button>
-        <button
-          type="button"
-          className="snav-icon"
-          aria-label="Account"
-          onClick={onAccount}
-        >
+        <button type="button" className="snav-icon" aria-label="Account" onClick={onAccount}>
           <Avatar name={user?.full_name || "W"} size={28} />
         </button>
       </div>
@@ -199,13 +396,26 @@ export function AppMenu({ open, onClose, ...props }) {
       <button type="button" className="snav-scrim" aria-label="Close menu" onClick={() => onClose(false)} />
       <aside className="snav-drawer" aria-label="Menu">
         <div className="snav-drawer-head">
-          <BrandLockup size="base" />
+          <WorkspaceSwitcher workspace={props.workspace} channels={props.channels} />
           <button type="button" className="snav-icon" aria-label="Close menu" onClick={() => onClose(false)}>
             <X size={20} strokeWidth={2} />
           </button>
         </div>
         <NavList {...props} mobile />
-        <WorkspaceCard {...props} />
+        <YourChannels
+          {...props}
+          onOpenAccount={(id) => {
+            onClose(false);
+            props.onOpenAccount?.(id);
+          }}
+        />
+        <UserFooter
+          user={props.user}
+          dark={props.dark}
+          onToggleTheme={props.onToggleTheme}
+          onSignOut={props.onSignOut}
+          onSettings={() => props.onNavigate?.("settings")}
+        />
       </aside>
     </>
   );

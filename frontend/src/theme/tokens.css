@@ -1,21 +1,23 @@
 /*
- * SocialCastly design tokens: the single source for colours, type, radius and spacing.
- * Light and dark share one accent (indigo #4F46E5 -> violet #7C3AED, white text on it).
- * Only background, surface, text and border colours change between the two modes.
+ * SocialCastly design tokens ("blue-slate"): the single source for colours, type, radius and spacing.
+ * Charcoal sidebar, slate greys for structure, ONE solid blue (#2563EB) for actions and data.
+ * No gradients, glows or purple. Red is only for errors; green/amber only for small status pills.
  * tailwind.config.js maps its colour names onto these variables.
+ * The Create post preview keeps the previous tokens (see preview-legacy.css).
  */
 :root {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* Four sizes in the app: caption 12, body 14, subheading 16, heading 20 (landing keeps 3xl/4xl). */
+  /* Four sizes in the app: 12 meta, 14 body, 20 page title, 24 KPI figures (landing keeps 3xl/4xl). */
   --fs-xs: 12px;
   --fs-sm: 14px;
   --fs-base: 14px;
-  --fs-md: 16px;
-  --fs-lg: 16px;
+  --fs-md: 14px;
+  --fs-lg: 14px;
   --fs-xl: 20px;
-  --fs-2xl: 20px;
+  --fs-2xl: 24px;
   --fs-3xl: 40px;
   --fs-4xl: 56px;
+  /* 4px grid. */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -26,102 +28,149 @@
   --sp-10: 40px;
   --sp-12: 48px;
   --sp-16: 64px;
-  /* Two radii: 8px for buttons and inputs, 12px for cards and modals. */
-  --r-sm: 8px;
+  /* 8px for cards, buttons, inputs; 6px for pills, nav items, small tiles. */
+  --r-xs: 4px;
+  --r-sm: 6px;
   --r-md: 8px;
-  --r-lg: 12px;
-  --r-xl: 12px;
+  --r-lg: 8px;
+  --r-xl: 8px;
   --r-full: 999px;
-  --sidebar-w: 256px;
-  --topbar-h: 64px;
-  --content-max: 1152px;
-  --bg: #F9FAFB;
+  --sidebar-w: 240px;
+  --topbar-h: 56px;
+  --content-max: 1280px;
+  --rail-w: 360px;
+  --bg: #F8FAFC;
   --surface: #FFFFFF;
-  --surface-2: #F3F4F6;
-  --surface-3: #E5E7EB;
-  --border: #E5E7EB;
-  --border-strong: #D1D5DB;
-  --text: #111827;
-  --text-2: #6B7280;
-  --text-3: #9CA3AF;
+  --surface-2: #F8FAFC;
+  --surface-3: #F1F5F9;
+  --border: #E2E8F0;
+  --border-strong: #CBD5E1;
+  --text: #0F172A;
+  --text-2: #475569;
+  --text-3: #64748B;
+  --text-4: #94A3B8;
   /* Aliases used by the engagement drawer and inbox. */
-  --secondary: #6B7280;
-  --muted: #9CA3AF;
-  --subtle: #F3F4F6;
-  --active: #EEF2FF;
-  --activeText: #4338CA;
-  --link: #4F46E5;
-  --scrim: rgba(17, 24, 39, 0.4);
-  /* Accent: identical in light and dark. */
-  --primary: #4F46E5;
-  --primary-hover: #4338CA;
-  --primary-2: #7C3AED;
-  --grad: linear-gradient(135deg, #4F46E5, #7C3AED);
+  --secondary: #475569;
+  --muted: #64748B;
+  --subtle: #F8FAFC;
+  --active: #EFF6FF;
+  --activeText: #1D4ED8;
+  --link: #1D4ED8;
+  --scrim: rgba(15, 23, 42, 0.4);
+  /* Accent: one solid blue in both themes. --grad is kept as a flat fill for older markup. */
+  --primary: #2563EB;
+  --primary-hover: #1D4ED8;
+  --primary-2: #2563EB;
+  --grad: linear-gradient(#2563EB, #2563EB);
   --on-primary: #FFFFFF;
-  --focus: #4F46E5;
-  --primary-soft: #EEF2FF;
-  --primary-soft-text: #4338CA;
+  --focus: #2563EB;
+  --focus-ring: rgba(37, 99, 235, .25);
+  --primary-soft: #EFF6FF;
+  --primary-soft-border: #DBEAFE;
+  --primary-soft-text: #1D4ED8;
+  --chart: #2563EB;
+  --chart-soft: #BFDBFE;
+  --chart-prev: #94A3B8;
   --success: #15803D;
   --success-soft: #F0FDF4;
+  --success-border: #BBF7D0;
   --warning: #B45309;
   --warning-soft: #FFFBEB;
-  --error: #DC2626;
+  --warning-border: #FDE68A;
+  --error: #B91C1C;
   --error-soft: #FEF2F2;
-  /* "Info" is no longer a separate colour: it uses the neutral surface. */
-  --info: #6B7280;
-  --info-soft: #F3F4F6;
-  --overlay: rgba(17,24,39,.45);
+  --error-border: #FECACA;
+  /* "Info" is not a separate colour: it uses the neutral surface. */
+  --info: #64748B;
+  --info-soft: #F1F5F9;
+  --overlay: rgba(15,23,42,.45);
+  /* Sidebar (charcoal in both themes). */
+  --side: #0F172A;
+  --side-line: #1E293B;
+  --side-text: #94A3B8;
+  --side-hi: #F8FAFC;
+  --side-on: #1E293B;
+  --side-hover: #172033;
+  --side-label: #64748B;
+  /* Best-times heatmap scale. */
+  --h0: #F1F5F9;
+  --h1: #E3ECFC;
+  --h2: #BCD2F7;
+  --h3: #6E9DF0;
+  --h4: #2563EB;
+  /* Network colours: only for network data (charts, legends, glyphs). */
   --ch-x: #111827;
   --ch-linkedin: #0A66C2;
   --ch-instagram: #E1306C;
   --ch-facebook: #1877F2;
   --ch-tiktok: #111827;
-  --ch-youtube: #DC2626;
+  --ch-threads: #111827;
+  --ch-youtube: #E62117;
   --ch-pinterest: #E60023;
-  /* Cards use a border only; shadows are for popovers, menus and modals. */
-  --shadow-sm: 0 1px 2px rgba(17,24,39,.05);
-  --shadow-md: 0 12px 32px -8px rgba(17,24,39,.18);
-  --shadow-lg: 0 12px 32px -8px rgba(17,24,39,.18);
+  --ch-other: #94A3B8;
+  /* Cards: hairline + a whisper of shadow. Popovers and menus get the stronger one. */
+  --shadow-sm: 0 1px 2px rgba(15,23,42,.04);
+  --shadow-md: 0 8px 24px rgba(15,23,42,.10);
+  --shadow-lg: 0 8px 24px rgba(15,23,42,.10);
   color-scheme: light;
 }
 [data-theme=dark], html.dark {
-  --bg: #0B0F19;
-  --surface: #111827;
-  --surface-2: #1F2937;
-  --surface-3: #374151;
-  --border: #1F2937;
-  --border-strong: #374151;
-  --text: #F9FAFB;
-  --text-2: #9CA3AF;
-  --text-3: #6B7280;
-  --secondary: #9CA3AF;
-  --muted: #6B7280;
-  --subtle: #1F2937;
-  --active: rgba(79, 70, 229, 0.22);
-  --activeText: #F9FAFB;
-  --link: #6366F1;
+  --bg: #020617;
+  --surface: #0F172A;
+  --surface-2: #131C31;
+  --surface-3: #1E293B;
+  --border: #1E293B;
+  --border-strong: #334155;
+  --text: #F1F5F9;
+  --text-2: #CBD5E1;
+  --text-3: #94A3B8;
+  --text-4: #64748B;
+  --secondary: #CBD5E1;
+  --muted: #94A3B8;
+  --subtle: #131C31;
+  --active: rgba(37, 99, 235, 0.16);
+  --activeText: #60A5FA;
+  --link: #60A5FA;
   --scrim: rgba(0, 0, 0, 0.6);
-  /* Accent stays the same indigo; only its soft tint gets a dark-friendly alpha. */
-  --primary-soft: rgba(79,70,229,.20);
-  --primary-soft-text: #F9FAFB;
-  --success: #4ADE80;
-  --success-soft: rgba(74,222,128,.12);
-  --warning: #FBBF24;
-  --warning-soft: rgba(251,191,36,.12);
-  --error: #F87171;
-  --error-soft: rgba(248,113,113,.12);
-  --info: #9CA3AF;
-  --info-soft: #1F2937;
+  --primary-hover: #3B82F6;
+  --focus: #3B82F6;
+  --focus-ring: rgba(59, 130, 246, .35);
+  --primary-soft: rgba(37,99,235,.16);
+  --primary-soft-border: rgba(59,130,246,.30);
+  --primary-soft-text: #60A5FA;
+  --chart: #3B82F6;
+  --chart-soft: #1E3A8A;
+  --chart-prev: #475569;
+  --success: #86EFAC;
+  --success-soft: rgba(34,197,94,.12);
+  --success-border: rgba(74,222,128,.26);
+  --warning: #FCD34D;
+  --warning-soft: rgba(245,158,11,.12);
+  --warning-border: rgba(251,191,36,.26);
+  --error: #FCA5A5;
+  --error-soft: rgba(239,68,68,.12);
+  --error-border: rgba(248,113,113,.28);
+  --info: #94A3B8;
+  --info-soft: #131C31;
   --overlay: rgba(0,0,0,.6);
+  --side: #020617;
+  --side-hover: #0F172A;
+  --h0: #131C31;
+  --h1: #16264A;
+  --h2: #1D3A7D;
+  --h3: #2F63D6;
+  --h4: #4F8EF7;
   --ch-x: #E5E7EB;
-  --ch-linkedin: #3B8FE0;
-  --ch-instagram: #F0568C;
-  --ch-facebook: #4B95F5;
+  --ch-linkedin: #3D8EC9;
+  --ch-instagram: #E85A8C;
+  --ch-facebook: #5B9FFF;
   --ch-tiktok: #E5E7EB;
-  --ch-youtube: #F87171;
-  --ch-pinterest: #FB4F67;
-  --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
-  --shadow-md: 0 16px 40px -8px rgba(0,0,0,.6);
-  --shadow-lg: 0 16px 40px -8px rgba(0,0,0,.6);
+  --ch-threads: #E5E7EB;
+  --ch-youtube: #E54848;
+  --ch-pinterest: #E44A5C;
+  --ch-other: #64748B;
+  --shadow-sm: none;
+  --shadow-md: 0 8px 24px rgba(0,0,0,.5);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,.5);
   color-scheme: dark;
 }

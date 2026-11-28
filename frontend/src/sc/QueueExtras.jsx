@@ -52,14 +52,14 @@ export function EvergreenCard({ request, accounts = [], timezone = "UTC" }) {
 
   const enabledCount = rows.filter((row) => row.enabled).length;
   return (
-    <div className="card card-pad col" style={{ gap: 16 }}>
-      <div className="row" style={{ justifyContent: "space-between", gap: 12 }}>
-        <h2>Evergreen</h2>
-        {enabledCount > 0 && <span className="badge nodot">{enabledCount} on</span>}
+    <div className="card col sc-evergreen">
+      <div className="bs-ch">
+        <h2>Evergreen posts</h2>
+        {enabledCount > 0 && <span className="bs-cnt">{enabledCount} on</span>}
       </div>
-      <p className="xs subtle" style={{ marginTop: -8 }}>
-        Turn on a published post to re-share it when a queue slot is empty. The post that went out
-        longest ago goes first, and each channel has at most one re-share waiting.
+      <p className="xs subtle sc-evergreen-intro">
+        Turn on a published post to share it again when a posting time is empty. The post that went
+        out longest ago goes first, and each channel has at most one re-share waiting.
       </p>
       {error && (
         <div role="alert" className="alert error sm">
@@ -87,6 +87,15 @@ export function EvergreenCard({ request, accounts = [], timezone = "UTC" }) {
                   <span className="sm sc-evergreen-title">{postTitle(row)}</span>
                   <span className="xs subtle">{evergreenStatus(row)}</span>
                 </div>
+                <button
+                  type="button"
+                  className={`toggle ${row.enabled ? "on" : ""}`}
+                  role="switch"
+                  aria-checked={row.enabled}
+                  aria-label={`Evergreen for “${postTitle(row)}”`}
+                  disabled={busy === row.post_id}
+                  onClick={() => void save(row, { enabled: !row.enabled })}
+                />
                 <select
                   className="select sc-evergreen-every"
                   aria-label="Re-share at most every"
@@ -102,15 +111,6 @@ export function EvergreenCard({ request, accounts = [], timezone = "UTC" }) {
                     </option>
                   ))}
                 </select>
-                <button
-                  type="button"
-                  className={`toggle ${row.enabled ? "on" : ""}`}
-                  role="switch"
-                  aria-checked={row.enabled}
-                  aria-label={`Evergreen for “${postTitle(row)}”`}
-                  disabled={busy === row.post_id}
-                  onClick={() => void save(row, { enabled: !row.enabled })}
-                />
               </li>
             );
           })}
@@ -179,19 +179,17 @@ export function BulkUploadCard({ request, timezone = "UTC", onScheduled, pickRef
   const summary = bulkSummary(result);
   const errors = Array.isArray(result?.errors) ? result.errors : [];
   return (
-    <div className="card card-pad col" style={{ gap: 16 }} id="bulk-upload">
-      <div className="row" style={{ justifyContent: "space-between", gap: 12 }}>
-        <div>
-          <h2>Bulk upload</h2>
-          <p className="xs subtle" style={{ marginTop: 4 }}>
-            Schedule many posts at once from a CSV file. Times use your timezone ({timezone}).
-          </p>
-        </div>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={downloadTemplate}>
+    <div className="card col sc-bulk" id="bulk-upload">
+      <div className="bs-ch">
+        <h2>Bulk upload</h2>
+        <button type="button" className="bs-link" onClick={downloadTemplate}>
           <Download size={14} />
-          Download template
+          CSV template
         </button>
       </div>
+      <p className="xs subtle">
+        Schedule many posts at once from a CSV file. Times use your time zone ({timezone}).
+      </p>
       <label
         className={`dropzone sc-bulk-drop ${dragging ? "sc-drop-on" : ""}`}
         onDragOver={(event) => {

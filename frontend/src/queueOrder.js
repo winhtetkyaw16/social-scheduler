@@ -35,3 +35,44 @@ export function groupQueuePosts(posts, tab) {
   }
   return [...groups.entries()].sort((a, b) => dir * a[0].localeCompare(b[0]));
 }
+
+// Blue-slate Queue tabs: Queue | Drafts | Sent | Couldn't post.
+export const QUEUE_TAB_STATUSES = {
+  queue: ["scheduled", "queued", "publishing"],
+  sent: ["published"],
+  failed: ["failed"],
+};
+// Old tab names (links from other screens) map onto the new tabs.
+export function normalizeQueueTab(tab) {
+  if (tab === "drafts" || tab === "sent" || tab === "failed" || tab === "queue") return tab;
+  if (tab === "published") return "sent";
+  return "queue";
+}
+// Ordering key used by groupQueuePosts for a new tab name.
+export function orderKeyFor(tab) {
+  return tab === "sent" ? "published" : tab === "failed" ? "failed" : "scheduled";
+}
+
+/**
+ * Add open posting times (unfilled queue slots) into upcoming day groups, sorted by time.
+ * Slots on days without posts get their own day. Items: { open: true, id, scheduled_at }.
+ */
+export function withOpenSlots(groupEntries, openSlots = []) {
+  const map = new Map(groupEntries.map(([k, g]) => [k, { d: g.d, items: [...g.items] }]));
+  for (const slot of openSlots) {
+    if (!slot?.scheduled_at) continue;
+    const k = queueDateKey(slot.scheduled_at);
+    if (!map.has(k)) map.set(k, { d: new Date(slot.scheduled_at), items: [] });
+    map.get(k).items.push({ open: true, id: `open-${slot.connected_account_id || ""}-${slot.scheduled_at}`, scheduled_at: slot.scheduled_at });
+  }
+  for (const g of map.values()) g.items.sort((a, b) => ms(queueTimeFor(a, "scheduled")) - ms(queueTimeFor(b, "scheduled")));
+  return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+/** Saved posting times grouped Mon..Sun: [{ weekday, times: ["09:00", ...] }]. */
+export function slotsByWeekday(slots = []) {
+  return Array.from({ length: 7 }, (_, weekday) => ({
+    weekday,
+    times: [...new Set(slots.filter((s) => s.weekday === weekday).map((s) => s.time_local))].sort(),
+  }));
+}

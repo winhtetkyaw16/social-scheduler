@@ -238,6 +238,18 @@ export function publishedLabel(date) {
   return `Published ${day} · ${time}`;
 }
 
+/** Header line for a post: "Published …", "Scheduled for …" or "Couldn’t post · …". */
+export function postWhenLabel(post) {
+  if (!post) return "";
+  if (post.status === "published" || post.published_at) return publishedLabel(post.published_at || post.scheduled_at);
+  const base = publishedLabel(post.scheduled_at);
+  if (!base) return "";
+  const rest = base.replace(/^Published /, "");
+  if (post.status === "failed") return `Couldn’t post · ${rest}`;
+  if (post.status === "draft") return `Draft · ${rest}`;
+  return `Scheduled for ${rest}`;
+}
+
 export function insightsEmptyBody(publishedAt, now = new Date()) {
   return `This post went out ${longAge(publishedAt, now)}. Networks take a little while to share likes, views and reach.`;
 }

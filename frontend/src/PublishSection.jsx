@@ -45,7 +45,17 @@ import {
 } from "./sc/PostActions.jsx";
 import { AccountAvatar } from "./ManageAccounts.jsx";
 import { BulkUploadCard, EvergreenCard } from "./sc/QueueExtras.jsx";
-import { groupQueuePosts } from "./queueOrder.js";
+import {
+  groupQueuePosts,
+  QUEUE_TAB_STATUSES,
+  normalizeQueueTab,
+  orderKeyFor,
+  slotsByWeekday,
+  withOpenSlots,
+} from "./queueOrder.js";
+import { ChannelTile } from "./sc/ui.jsx";
+import { NETWORK_LABEL } from "./bs/networks.js";
+import { zoneName } from "./sc/PublishBar.jsx";
 import { savedPostBlock, identityLine } from "./fixPlan.js";
 import { TIKTOK_NO_DELETE_NOTE, publishedDeleteController } from "./publishedDelete.js";
 import {
@@ -56,7 +66,11 @@ import {
   Bookmark,
   CalendarDays,
   Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
+  Globe,
   Copy,
   FileText,
   Filter,
@@ -411,6 +425,7 @@ function MonthCalendar({
   onEditPost,
   onDuplicatePost,
   onDeletePost,
+  ownHead = false,
 }) {
   const safePosts = Array.isArray(posts) ? posts.filter(Boolean) : [];
   const [view, setView] = useState(initialView);
@@ -423,7 +438,7 @@ function MonthCalendar({
   const dates = useMemo(() => {
     const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
     const start = new Date(first);
-    if (view === "month") start.setDate(first.getDate() - first.getDay());
+    if (view === "month") start.setDate(first.getDate() - ((first.getDay() + 6) % 7));
     else start.setDate(cursor.getDate() - ((cursor.getDay() + 6) % 7));
     const count = view === "month" ? 42 : 7;
     return Array.from({ length: count }, (_, index) => {
@@ -457,7 +472,7 @@ function MonthCalendar({
           return `${fmt.format(start)} – ${fmt.format(end)}, ${end.getFullYear()}`;
         })()
       : new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(cursor);
-  const postLimit = view === "week" ? 12 : 2;
+  const postLimit = view === "week" ? 12 : 3;
 
   function step(amount) {
     setCursor((current) => {
@@ -617,74 +632,87 @@ function MonthCalendar({
   })();
   const hourLabel = (h) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 
+  const inMonth = safePosts.filter((p) => {
+    const when = postPlacementAt(p);
+    if (!when) return false;
+    const d = new Date(when);
+    return view === "month"
+      ? d.getMonth() === cursor.getMonth() && d.getFullYear() === cursor.getFullYear()
+      : d >= dates[0] && d < new Date(dates[6].getFullYear(), dates[6].getMonth(), dates[6].getDate() + 1);
+  });
+  const stillToGo = inMonth.filter((p) => ["scheduled", "queued", "publishing"].includes(p.status) && new Date(postPlacementAt(p)) > new Date()).length;
+  const viewSeg = (
+    <Seg
+      value={view}
+      onChange={(v) => (v === "list" ? onList?.() : setView(v))}
+      options={[
+        ["month", "Month"],
+        ["week", "Week"],
+        ["list", "List"],
+      ]}
+    />
+  );
+  const channelSelect = (
+    <label className="db-filter">
+      <Filter size={14} strokeWidth={1.75} />
+      <select
+        value={platformFilter}
+        onChange={(e) => setPlatformFilter?.(e.target.value)}
+        aria-label="Filter by channel"
+      >
+        <option value="all">All channels</option>
+        {platformsInUse.map((p) => (
+          <option key={p} value={p}>
+            {NETWORK_LABEL[p] || meta(p).label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown size={14} strokeWidth={1.75} />
+    </label>
+  );
+
   return (
     <div className="col" style={{ gap: 16 }}>
-      <div className="row between wrap" style={{ gap: 12 }}>
-        <div className="row">
-          <button
-            type="button"
-            className="btn btn-secondary btn-icon btn-sm"
-            aria-label="Previous"
-            onClick={() => step(-1)}
-          >
-            <svg className="ico" viewBox="0 0 24 24">
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
+      {ownHead ? (
+        <PageHead title="Calendar" sub="Plan your month at a glance. Drag a post to move it to another day.">
+          {viewSeg}
+          {channelSelect}
+          <button type="button" className="btn btn-primary" onClick={() => onCreatePost?.()}>
+            <Plus size={16} />
+            New post
           </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-icon btn-sm"
-            aria-label="Next"
-            onClick={() => step(1)}
-          >
-            <svg className="ico" viewBox="0 0 24 24">
-              <path d="M9 18l6-6-6-6" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setCursor(new Date())}
-          >
+        </PageHead>
+      ) : null}
+      <div className="card bs-cal">
+      <div className="bs-cal-bar">
+        <div className="row" style={{ gap: 8 }}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCursor(new Date())}>
             Today
           </button>
-          <h2 style={{ marginLeft: 6 }}>{label}</h2>
+          <button type="button" className="bs-ibtn" aria-label="Previous" onClick={() => step(-1)}>
+            <ChevronLeft size={16} />
+          </button>
+          <button type="button" className="bs-ibtn" aria-label="Next" onClick={() => step(1)}>
+            <ChevronRight size={16} />
+          </button>
+          <h2>{label}</h2>
+          <span className="xs muted">
+            {inMonth.length} post{inMonth.length === 1 ? "" : "s"} · {stillToGo} still to go
+          </span>
         </div>
-        <div className="row wrap">
-          {filters}
-          <div className="row sm muted" style={{ gap: 6 }}>
-            Channels{" "}
-            {platformsInUse.length ? (
-              platformsInUse.map((p) => (
-                <button
-                  type="button"
-                  key={p}
-                  onClick={() => setPlatformFilter?.(platformFilter === p ? "all" : p)}
-                  title={`Show only ${p}`}
-                  style={{
-                    background: "none",
-                    border: 0,
-                    padding: 0,
-                    opacity: platformFilter === "all" || platformFilter === p ? 1 : 0.35,
-                  }}
-                >
-                  <Ch platform={p} />
-                </button>
-              ))
-            ) : (
-              <span className="xs subtle">none connected</span>
-            )}
+        {ownHead ? (
+          <div className="bs-cal-legend" aria-hidden="true">
+            <span><i className="st-scheduled" />Scheduled</span>
+            <span><i className="st-published" />Published</span>
+            <span><i className="st-failed" />Couldn’t post</span>
           </div>
-          <Seg
-            value={view}
-            onChange={(v) => (v === "list" ? onList?.() : setView(v))}
-            options={[
-              ["month", "Month"],
-              ["week", "Week"],
-              ["list", "List"],
-            ]}
-          />
-        </div>
+        ) : (
+          <div className="row wrap">
+            {filters}
+            {channelSelect}
+            {viewSeg}
+          </div>
+        )}
       </div>
       {error && (
         <div role="alert" className="alert error sm">
@@ -693,7 +721,7 @@ function MonthCalendar({
       )}
       {view === "month" ? (
         <div className="cal">
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
             <div key={d} className="dow">
               {d}
             </div>
@@ -720,7 +748,11 @@ function MonthCalendar({
                     : null),
                 }}
               >
-                <span className="n">{date.getDate()}</span>
+                <span className="n">
+                  {date.getDate() === 1 && out
+                    ? date.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+                    : date.getDate()}
+                </span>
                 {dayPosts.slice(0, postLimit).map((post) => {
                   const account = accountById.get(post.connected_account_id);
                   const platformMeta = meta(account?.platform);
@@ -738,17 +770,17 @@ function MonthCalendar({
                         }
                       }}
                       aria-label={`Open post: ${post.content || "Untitled post"}`}
-                      className={`chip ${platformMeta.chip} ${post.status === "failed" ? "failed" : ""}`}
+                      className={`chip bs-cchip st-${post.status} ${post.status === "failed" ? "failed" : ""}`}
                       style={{
                         cursor: canDragPost(post) ? "grab" : "pointer",
                         opacity:
                           draggingId === String(post.id) || busyId === String(post.id) ? 0.5 : 1,
-                        ...(platformMeta.chip ? null : { borderColor: chColor(account?.platform) }),
                       }}
-                      title={`${account?.account_name || ""} · ${post.status}`}
+                      title={`${account?.account_name || ""} · ${platformMeta.label || ""} · ${post.status}`}
                     >
-                      <b>{fmtTime24(postPlacementAt(post))}</b>
-                      {postTitle(post)}
+                      {account ? <ChannelTile platform={account.platform} size={14} /> : null}
+                      <b>{fmtTime(postPlacementAt(post)).replace(/\s?[AP]M$/i, "")}</b>
+                      <span className="bs-cchip-t">{postTitle(post)}</span>
                     </div>
                   );
                 })}
@@ -876,6 +908,7 @@ function MonthCalendar({
           ))}
         </div>
       )}
+      </div>
       {dayDetail?.date instanceof Date && (
         <RenderErrorBoundary scope="Day schedule" compact>
           <DayPopover
@@ -972,6 +1005,8 @@ function DraftsView({
   localDrafts = [],
   onUpdateLocalDraft,
   onRemoveLocalDraft,
+  headTabs = null,
+  onCount,
 }) {
   const [drafts, setDrafts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1115,6 +1150,9 @@ function DraftsView({
   }
 
   const [query, setQuery] = useState("");
+  useEffect(() => {
+    if (!loading) onCount?.(visibleDrafts.length);
+  }, [loading, visibleDrafts.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const shownDrafts = visibleDrafts.filter(
     (d) =>
       !query.trim() ||
@@ -1133,7 +1171,36 @@ function DraftsView({
     ];
   }
   return (
-    <div className="col" style={{ gap: 24 }}>
+    <div className={`col${headTabs ? " q-drafts" : ""}`} style={{ gap: headTabs ? 16 : 24 }}>
+      {headTabs ? (
+        <>
+          <PageHead title="Queue" sub="Posts go out in order at your posting times.">
+            {headTabs}
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void createDraft()}
+              disabled={!!busyId}
+            >
+              {busyId === "new" ? <LoaderCircle className="animate-spin" size={16} /> : <Plus size={16} />}
+              New draft
+            </button>
+          </PageHead>
+          <div className="q-dbar">
+            <span className="xs muted">Drafts stay here until you schedule or delete them. Nothing here will publish.</span>
+            <label className="sc-search-input" style={{ width: 240 }}>
+              <Search size={16} aria-hidden="true" />
+              <input
+                className="input"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search drafts"
+                aria-label="Search drafts"
+              />
+            </label>
+          </div>
+        </>
+      ) : (
       <PageHead title="Drafts" sub="Ideas and work in progress. Nothing here will publish.">
         <label className="sc-search-input" style={{ width: 256 }}>
           <Search size={16} aria-hidden="true" />
@@ -1159,6 +1226,7 @@ function DraftsView({
           New draft
         </button>
       </PageHead>
+      )}
       {error && (
         <div role="alert" className="alert error sm">
           {error}
@@ -1176,7 +1244,7 @@ function DraftsView({
           ))}
         </div>
       ) : shownDrafts.length ? (
-        <div className="grid g3">
+        <div className={headTabs ? "q-dgrid" : "grid g3"}>
           {shownDrafts.map((draft) => {
             const localOnly = !!draft.local_only || String(draft.id).startsWith("local-");
             const busy = busyId === draft.id;
@@ -1240,6 +1308,13 @@ function DraftsView({
               </div>
             );
           })}
+          {headTabs && !query ? (
+            <button type="button" className="q-dnew" onClick={() => void createDraft()} disabled={!!busyId}>
+              <Plus size={18} />
+              <b>New draft</b>
+              <span>Write now, schedule later</span>
+            </button>
+          ) : null}
         </div>
       ) : (
         <div className="card">
@@ -1554,7 +1629,7 @@ function ApprovalsView({ request, onRefresh, accounts = [] }) {
       } else {
         const [pending, result] = await Promise.all([
           request("/publish/approvals"),
-          request(`/publish/approvals/history?status=${activeTab}`),
+          request(`/publish/approvals/history${activeTab === "all" ? "" : `?status=${activeTab}`}`),
         ]);
         setItems(Array.isArray(pending) ? pending.filter(Boolean) : []);
         setHistory(
@@ -1590,49 +1665,98 @@ function ApprovalsView({ request, onRefresh, accounts = [] }) {
       setBusy("");
     }
   }
-  const tabItems = tab === "pending" ? items : history;
-  const selected = tabItems.find((i) => i.id === selectedId) || tabItems[0];
-  const isPending = tab === "pending";
-  const decisionBadge = (item) =>
-    item.decision === "approved" ? (
-      <span className="badge b-success">Approved</span>
-    ) : item.decision === "rejected" ? (
-      <span className="badge b-error">Rejected</span>
-    ) : (
-      <span className="badge b-warning">Changes requested</span>
-    );
+  const [query, setQuery] = useState("");
+  const [net, setNet] = useState("all");
   const platsOf = (item) => {
-    const ids = Array.isArray(item?.metadata_json?.selectedIds)
-      ? item.metadata_json.selectedIds
-      : [];
-    return [
-      ...new Set(ids.map((id) => accounts.find((a) => a.id === id)?.platform).filter(Boolean)),
-    ];
+    const meta0 = item?.metadata_json || item?.item_metadata || {};
+    const ids = Array.isArray(meta0.selectedIds) ? meta0.selectedIds : [];
+    return [...new Set(ids.map((id) => accounts.find((a) => a.id === id)?.platform).filter(Boolean))];
   };
+  const isPending = tab === "pending";
+  const baseItems = isPending ? items : history;
+  const tabItems = baseItems.filter((item) => {
+    const q = query.trim().toLowerCase();
+    if (q && !String(item.content || "").toLowerCase().includes(q)) return false;
+    if (net !== "all" && !platsOf(item).includes(net)) return false;
+    return true;
+  });
+  const selected = tabItems.find((i) => i.id === selectedId) || tabItems[0];
+  const statusPill = (item) =>
+    isPending || !item.decision ? (
+      <span className="bs-pill is-amber">Waiting</span>
+    ) : item.decision === "approved" ? (
+      <span className="bs-pill is-green">Approved</span>
+    ) : item.decision === "rejected" ? (
+      <span className="bs-pill is-red">Turned down</span>
+    ) : (
+      <span className="bs-pill is-blue">Changes asked</span>
+    );
   const titleOf = (item) => postTitle(item);
-  const ago = (v) =>
-    new Date(v).toLocaleString([], {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
+  const ago = (v) => {
+    const t = new Date(v).getTime();
+    if (!Number.isFinite(t)) return "";
+    const mins = Math.round((Date.now() - t) / 60000);
+    if (mins < 60) return `${Math.max(1, mins)} min ago`;
+    const hrs = Math.round(mins / 60);
+    if (hrs < 24) return `${hrs} hr ago`;
+    const days = Math.round(hrs / 24);
+    return days === 1 ? "yesterday" : `${days} days ago`;
+  };
+  const whenText = (v) =>
+    v
+      ? new Date(v).toLocaleString([], { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })
+      : "";
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  const allNets = [...new Set(accounts.filter((a) => a?.is_active !== false).map((a) => a.platform))];
   return (
-    <div className="col" style={{ gap: 24 }}>
-      <PageHead title="Approvals" sub="Review drafts from your team before they're scheduled.">
-        <Seg
-          value={tab}
-          onChange={(value) => {
-            setTab(value);
-            setSelectedId("");
-          }}
-          options={[
-            ["pending", `Pending (${items.length})`],
-            ["approved", "Approved"],
-            ["rejected", "Rejected"],
-          ]}
-        />
+    <div className="col" style={{ gap: 16 }}>
+      <PageHead title="Approvals" sub="Posts your team sent for review. Approve them or ask for changes.">
+        <label className="sc-search-input" style={{ width: 220 }}>
+          <Search size={16} aria-hidden="true" />
+          <input
+            className="input"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search approvals"
+            aria-label="Search approvals"
+          />
+        </label>
+        <label className="db-filter">
+          <Filter size={14} strokeWidth={1.75} />
+          <select value={net} onChange={(e) => setNet(e.target.value)} aria-label="Filter by channel">
+            <option value="all">All channels</option>
+            {allNets.map((p) => (
+              <option key={p} value={p}>
+                {NETWORK_LABEL[p] || meta(p).label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={14} strokeWidth={1.75} />
+        </label>
       </PageHead>
+      <div className="bs-seg" role="tablist" aria-label="Approval views" style={{ alignSelf: "flex-start" }}>
+        {[
+          ["pending", "Waiting", items.length],
+          ["changes_requested", "Changes asked", tab === "changes_requested" ? history.length : null],
+          ["approved", "Approved", tab === "approved" ? history.length : null],
+          ["all", "All", null],
+        ].map(([id, label, n]) => (
+          <button
+            type="button"
+            role="tab"
+            key={id}
+            aria-selected={tab === id}
+            className={tab === id ? "on" : ""}
+            onClick={() => {
+              setTab(id);
+              setSelectedId("");
+            }}
+          >
+            {label}
+            {n != null ? <span className="n">{n}</span> : null}
+          </button>
+        ))}
+      </div>
       {error && (
         <div role="alert" className="alert error sm">
           {error}
@@ -1645,143 +1769,150 @@ function ApprovalsView({ request, onRefresh, accounts = [] }) {
         </div>
       ) : !tabItems.length ? (
         <div className="card">
-          <Empty
-            art="✅"
-            title={isPending ? "Nothing waiting for review" : `Nothing ${tab} yet`}
-            text={
-              isPending
-                ? "When someone submits a draft for approval it shows up here."
-                : tab === "approved"
-                  ? "Drafts you approve show up here, newest first."
-                  : "Drafts you reject or send back for changes show up here, newest first."
-            }
-          />
+          <div className="bs-na" style={{ minHeight: 280 }}>
+            <b>
+              {query || net !== "all"
+                ? "Nothing matches"
+                : isPending
+                  ? "Nothing waiting for review"
+                  : tab === "approved"
+                    ? "Nothing approved yet"
+                    : tab === "changes_requested"
+                      ? "No changes asked"
+                      : "No decisions yet"}
+            </b>
+            <span>
+              {isPending
+                ? "When someone sends a post for approval, it shows up here."
+                : "Decisions show up here, newest first."}
+            </span>
+          </div>
         </div>
       ) : (
-        <div
-          className="grid"
-          style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1.3fr)", alignItems: "start" }}
-        >
-          <div className="card" style={{ overflow: "hidden" }}>
+        <div className="apr-grid">
+          <div className="card apr-list">
             {tabItems.map((item) => (
-              <div
+              <button
+                type="button"
                 key={item.id}
-                className="post"
-                role="button"
-                style={{
-                  cursor: "pointer",
-                  background: selected?.id === item.id ? "var(--surface-2)" : undefined,
+                className={`apr-item${selected?.id === item.id ? " on" : ""}`}
+                onClick={() => {
+                  setSelectedId(item.id);
+                  setComment("");
                 }}
-                onClick={() => setSelectedId(item.id)}
               >
                 {item.media_urls?.[0] ? (
-                  <img
-                    className="thumb"
-                    src={item.media_urls[0]}
-                    alt=""
-                    style={{ width: 36, height: 36, objectFit: "cover" }}
-                    onError={hideBrokenImg}
-                  />
+                  <img className="db-thumb" src={item.media_urls[0]} alt="" onError={hideBrokenImg} />
                 ) : (
-                  <Avatar name={titleOf(item)} size={36} />
+                  <span className="db-thumb is-empty" />
                 )}
-                <div className="body">
-                  <b className="sm">{titleOf(item)}</b>
-                  <div className="xs subtle">
-                    {isPending
-                      ? `Submitted ${ago(item.updated_at)}`
-                      : `Decided ${ago(item.decided_at)}${item.reviewer_name ? ` by ${item.reviewer_name}` : ""}`}
-                  </div>
-                  <div className="row" style={{ gap: 4, marginTop: 8 }}>
+                <span className="db-ut">
+                  <b>{titleOf(item)}</b>
+                  <span className="db-usub">
                     {platsOf(item).map((pl) => (
-                      <Ch key={pl} platform={pl} />
+                      <ChannelTile key={pl} platform={pl} size={14} />
                     ))}
-                    {isPending ? <span className="badge">Pending</span> : decisionBadge(item)}
-                  </div>
-                </div>
-              </div>
+                    {isPending ? "Sent for review" : item.reviewer_name || "Reviewer"}
+                  </span>
+                </span>
+                <span className="apr-side">
+                  <span className="xs subtle">{ago(isPending ? item.updated_at : item.decided_at)}</span>
+                  {statusPill(item)}
+                </span>
+              </button>
             ))}
           </div>
           {selected && (
-            <div className="card">
-              <div className="card-head">
-                <div>
-                  <b>{titleOf(selected)}</b>
+            <div className="card apr-detail">
+              <div className="apr-dh">
+                <Avatar name={isPending ? "Review" : selected.reviewer_name || "Reviewer"} size={32} />
+                <div className="grow" style={{ minWidth: 0 }}>
+                  <b className="apr-dt">{titleOf(selected)}</b>
                   <div className="xs subtle">
                     {isPending
-                      ? `Submitted ${ago(selected.updated_at)}`
-                      : `Decided ${ago(selected.decided_at)}${selected.reviewer_name ? ` by ${selected.reviewer_name}` : ""}`}
-                    {selected.scheduled_at ? ` · for ${ago(selected.scheduled_at)}` : ""}
-                    {platsOf(selected).length
-                      ? ` · ${platsOf(selected)
-                          .map((p) => meta(p).label)
-                          .join(", ")}`
-                      : ""}
+                      ? `Sent for your approval ${ago(selected.updated_at)}`
+                      : `${selected.reviewer_name || "Reviewer"} decided ${ago(selected.decided_at)}`}
                   </div>
                 </div>
-                {isPending ? (
-                  <span className="badge">Pending review</span>
-                ) : (
-                  decisionBadge(selected)
-                )}
+                {isPending ? <span className="bs-pill is-amber">Waiting for you</span> : statusPill(selected)}
               </div>
-              <div style={{ padding: 20, gap: 16 }} className="col">
-                <div className="pv" style={{ borderRadius: 8, padding: 16 }}>
-                  <p style={{ whiteSpace: "pre-wrap" }}>{selected.content || "Untitled post"}</p>
-                  {selected.media_urls?.[0] && (
-                    <img
-                      className="img"
-                      src={selected.media_urls[0]}
-                      alt=""
-                      style={{ objectFit: "cover", width: "100%" }}
-                      onError={hideBrokenImg}
-                    />
-                  )}
+              <div className="apr-db">
+                <div className="col" style={{ gap: 12, minWidth: 0 }}>
+                  <dl className="apr-meta">
+                    <dt>Goes out</dt>
+                    <dd>
+                      {selected.scheduled_at ? (
+                        <>
+                          <CalendarDays size={14} /> {whenText(selected.scheduled_at)}{" "}
+                          <span className="subtle">{tz.split("/").pop()?.replaceAll("_", " ")}</span>
+                        </>
+                      ) : (
+                        <span className="subtle">No time set yet</span>
+                      )}
+                    </dd>
+                    <dt>Channels</dt>
+                    <dd>
+                      {platsOf(selected).length ? (
+                        platsOf(selected).map((pl) => (
+                          <span className="apr-chip" key={pl}>
+                            <ChannelTile platform={pl} size={14} />
+                            {NETWORK_LABEL[pl] || meta(pl).label}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="subtle">No channels picked yet</span>
+                      )}
+                    </dd>
+                  </dl>
+                  <p className="apr-copy">{selected.content || "Untitled post"}</p>
                 </div>
-                {(selected.approval?.comment || selected.comment) && (
-                  <div className="col" style={{ gap: 8 }}>
-                    <h3 className="sm" style={{ fontWeight: 600 }}>
-                      {isPending ? "Comments" : "Feedback"}
-                    </h3>
-                    <p className="sm" style={{ whiteSpace: "pre-wrap" }}>
-                      {selected.approval?.comment || selected.comment}
-                    </p>
-                  </div>
-                )}
-                {isPending && (
-                  <>
-                    <label
-                      className="label"
-                      htmlFor="approval-comment"
-                      style={{ marginBottom: -8 }}
-                    >
-                      Feedback
+                {selected.media_urls?.[0] ? (
+                  <img className="apr-img" src={selected.media_urls[0]} alt="" onError={hideBrokenImg} />
+                ) : null}
+              </div>
+              {selected.approval?.comment || selected.comment ? (
+                <div className="apr-cm">
+                  <div className="xs subtle">{isPending ? "Earlier feedback" : "Feedback"}</div>
+                  <p>{selected.approval?.comment || selected.comment}</p>
+                </div>
+              ) : null}
+              {isPending && (
+                <>
+                  <div className="apr-cm">
+                    <label className="xs subtle" htmlFor="approval-comment">
+                      Feedback (sent with your decision)
                     </label>
                     <textarea
                       id="approval-comment"
                       className="input sc-feedback"
-                      rows="3"
-                      placeholder="Leave feedback (sent with your decision)…"
+                      rows="2"
+                      placeholder="Add a note for your teammate…"
                       value={comment}
                       onChange={(e) => setComment(e.target.value)}
                     />
-                    <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+                  </div>
+                  <div className="apr-foot">
+                    <span className="xs subtle">
+                      {selected.scheduled_at
+                        ? `Approving schedules it for ${whenText(selected.scheduled_at)}.`
+                        : "Approving schedules it right away at its saved time."}
+                    </span>
+                    <div className="row" style={{ gap: 8 }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={!!busy}
+                        onClick={() => void decide(selected.id, "rejected")}
+                      >
+                        Turn down
+                      </button>
                       <button
                         type="button"
                         className="btn btn-secondary"
                         disabled={!!busy}
                         onClick={() => void decide(selected.id, "changes_requested")}
                       >
-                        Request changes
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        style={{ color: "var(--error)" }}
-                        disabled={!!busy}
-                        onClick={() => void decide(selected.id, "rejected")}
-                      >
-                        Reject
+                        Ask for changes
                       </button>
                       <button
                         type="button"
@@ -1794,12 +1925,12 @@ function ApprovalsView({ request, onRefresh, accounts = [] }) {
                         ) : (
                           <Check size={14} />
                         )}
-                        Approve & schedule
+                        Approve
                       </button>
                     </div>
-                  </>
-                )}
-              </div>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -1838,8 +1969,10 @@ function QueueView({
   initialTab,
   onOpenDetails,
   openPostId,
+  renderDrafts,
+  draftCount = null,
 }) {
-  const [qTab, setQTab] = useState(initialTab || "scheduled");
+  const [qTab, setQTab] = useState(() => normalizeQueueTab(initialTab));
   const [chanFilter, setChanFilter] = useState("all");
   const [showSettings, setShowSettings] = useState(false);
   const pickBulkFile = useRef(null);
@@ -1956,12 +2089,7 @@ function QueueView({
 
   const safePostsQ = (Array.isArray(posts) ? posts : []).filter(Boolean);
   const accById = new Map(accounts.map((acc) => [acc.id, acc]));
-  const tabStatus = {
-    scheduled: ["scheduled"],
-    queued: ["queued", "publishing"],
-    published: ["published"],
-    failed: ["failed"],
-  };
+  const tabStatus = { ...QUEUE_TAB_STATUSES, drafts: [] };
   const chanPosts = safePostsQ.filter(
     (post) =>
       chanFilter === "all" || accById.get(post.connected_account_id)?.platform === chanFilter,
@@ -1969,7 +2097,18 @@ function QueueView({
   const countFor = (t) => chanPosts.filter((p) => tabStatus[t].includes(p.status)).length;
   const tabPosts = chanPosts.filter((p) => tabStatus[qTab].includes(p.status));
   // Published/Failed: newest day + newest post first; Scheduled/Queued: soonest first.
-  const groupEntries = groupQueuePosts(tabPosts, qTab);
+  const baseGroups = groupQueuePosts(tabPosts, orderKeyFor(qTab));
+  // With one network picked, show its open posting times between the posts.
+  const openSlots =
+    qTab === "queue" && chanFilter !== "all"
+      ? upcoming.filter((it) => !it.filled && it.platform === chanFilter && new Date(it.scheduled_at) > new Date())
+      : [];
+  const groupEntries = openSlots.length ? withOpenSlots(baseGroups, openSlots) : baseGroups;
+  const tabCountsAll = (t) => safePostsQ.filter((p) => tabStatus[t].includes(p.status)).length;
+  const chanCount = (pl) =>
+    safePostsQ.filter(
+      (p) => tabStatus[qTab === "drafts" ? "queue" : qTab].includes(p.status) && accById.get(p.connected_account_id)?.platform === pl,
+    ).length;
   const todayK = dateKey(new Date());
   const tom = new Date();
   tom.setDate(tom.getDate() + 1);
@@ -2003,166 +2142,300 @@ function QueueView({
     }
   }
 
+  const tabsEl = (
+    <div className="bs-seg q-tabs" role="tablist" aria-label="Queue views">
+      {[
+        ["queue", "Queue", tabCountsAll("queue")],
+        ["drafts", "Drafts", draftCount],
+        ["sent", "Sent", tabCountsAll("sent")],
+        ["failed", "Couldn’t post", tabCountsAll("failed")],
+      ].map(([id, label, n]) => (
+        <button
+          type="button"
+          role="tab"
+          key={id}
+          aria-selected={qTab === id}
+          data-bs={`qtab-${id}`}
+          className={qTab === id ? "on" : ""}
+          onClick={() => {
+            setQTab(id);
+            setShowSettings(false);
+          }}
+        >
+          {label}
+          {n != null ? <span className="n">{n}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+  const weekRows = slotsByWeekday(slots);
+  const weekTotal = weekRows.reduce((sum, r) => sum + r.times.length, 0);
+
+  if (!showSettings && qTab === "drafts" && renderDrafts) return renderDrafts(tabsEl);
+
   return (
-    <div className="col" style={{ gap: 24 }}>
+    <div className="col" style={{ gap: 16 }}>
       {showSettings ? (
         <PageHead
-          title="Queue settings"
-          sub="Posts you add to the queue go into the next free time."
+          title="Posting times"
+          sub="Posts you add to the queue go out at the next free time."
         >
           <button type="button" className="btn btn-ghost" onClick={() => setShowSettings(false)}>
             <ArrowLeft size={16} />
             Back to queue
           </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              document.getElementById("bulk-upload")?.scrollIntoView({ behavior: "smooth" });
-              pickBulkFile.current?.();
-            }}
-          >
-            <Upload size={16} />
-            Bulk upload CSV
-          </button>
         </PageHead>
       ) : (
-        <PageHead title="Queue" sub="Everything scheduled to go out, grouped by day.">
-          <select
-            className="select"
-            style={{ width: 192 }}
-            aria-label="Filter by channel"
-            value={chanFilter}
-            onChange={(event) => setChanFilter(event.target.value)}
-          >
-            {[["all", "All channels"], ...allPlatforms.map((p) => [p, meta(p).label])].map(
-              ([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ),
-            )}
-          </select>
-          <button type="button" className="btn btn-secondary" onClick={() => setShowSettings(true)}>
-            Queue settings
+        <PageHead title="Queue" sub="Posts go out in order at your posting times.">
+          {tabsEl}
+          <button type="button" className="btn btn-primary" onClick={() => onCreatePost?.()}>
+            <Plus size={16} />
+            Add to queue
           </button>
         </PageHead>
-      )}
-      {!showSettings && (
-        <Tabs
-          value={qTab}
-          onChange={setQTab}
-          options={[
-            ["scheduled", "Scheduled", countFor("scheduled")],
-            ["queued", "Queued", countFor("queued")],
-            ["published", "Published", countFor("published")],
-            ["failed", "Failed", countFor("failed")],
-          ]}
-        />
       )}
       {error && !showSettings && (
         <div role="alert" className="alert error sm">
           {error}
         </div>
       )}
-      {!showSettings &&
-        (groupEntries.length === 0 ? (
-          <div className="card">
-            <Empty
-              art="🗓️"
-              title={`No ${qTab} posts`}
-              text={
-                qTab === "scheduled"
-                  ? "Schedule a post or add one to the queue and it will appear here."
-                  : "Nothing here yet."
-              }
-              action="Create post"
-              onAction={() => onCreatePost?.()}
+      {!showSettings && (
+        <div className="bs-grid">
+          <div className="card q-list">
+            {allPlatforms.length > 1 ? (
+              <div className="q-chips" role="group" aria-label="Filter by channel">
+                <button
+                  type="button"
+                  className={`q-chip${chanFilter === "all" ? " on" : ""}`}
+                  aria-pressed={chanFilter === "all"}
+                  onClick={() => setChanFilter("all")}
+                >
+                  All channels <span className="bs-cnt is-grey">{countFor(qTab)}</span>
+                </button>
+                {allPlatforms.map((pl) => (
+                  <button
+                    type="button"
+                    key={pl}
+                    className={`q-chip${chanFilter === pl ? " on" : ""}`}
+                    aria-pressed={chanFilter === pl}
+                    onClick={() => setChanFilter(pl)}
+                  >
+                    <ChannelTile platform={pl} size={18} />
+                    {NETWORK_LABEL[pl] || meta(pl).label}
+                    <span className="bs-cnt is-grey">{chanCount(pl)}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {groupEntries.length === 0 ? (
+              <div className="bs-na" style={{ minHeight: 280 }}>
+                <b>
+                  {qTab === "queue"
+                    ? "Nothing in the queue"
+                    : qTab === "sent"
+                      ? "Nothing sent yet"
+                      : "Every post went out"}
+                </b>
+                <span>
+                  {qTab === "queue"
+                    ? "Add a post to the queue and it goes out at your next posting time."
+                    : qTab === "sent"
+                      ? "Published posts show up here."
+                      : "Posts that couldn’t go out show up here so you can try again."}
+                </span>
+                {qTab === "queue" ? (
+                  <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={() => onCreatePost?.()}>
+                    Create a post
+                  </button>
+                ) : null}
+              </div>
+            ) : (
+              groupEntries.map(([k, { d, items }]) => {
+                const postsIn = items.filter((it) => !it.open).length;
+                const opens = items.length - postsIn;
+                return (
+                  <React.Fragment key={k}>
+                    <div className="db-grp">
+                      <span>{dayTitle(k, d)}</span>
+                      <span>
+                        {postsIn ? `${postsIn} post${postsIn === 1 ? "" : "s"}` : "No posts"}
+                        {opens
+                          ? ` · ${opens} open time${opens === 1 ? "" : "s"}`
+                          : qTab === "queue" && chanFilter === "all" && openSlotsByDay[k]
+                            ? ` · ${openSlotsByDay[k]} open time${openSlotsByDay[k] === 1 ? "" : "s"}`
+                            : ""}
+                      </span>
+                    </div>
+                    {items.map((p) => {
+                      if (p.open) {
+                        return (
+                          <div key={p.id} className="q-row q-open">
+                            <span className="q-time">{fmtTime(p.scheduled_at)}</span>
+                            <span className="q-slot">
+                              <Clock3 size={14} />
+                              Open posting time
+                              <button
+                                type="button"
+                                className="bs-link"
+                                onClick={() => onCreatePost?.(new Date(p.scheduled_at))}
+                              >
+                                Add post
+                              </button>
+                            </span>
+                          </div>
+                        );
+                      }
+                      const acc = accById.get(p.connected_account_id);
+                      const when = qTab === "sent" ? p.published_at || postPlacementAt(p) : postPlacementAt(p);
+                      const failed = p.status === "failed";
+                      return (
+                        <div
+                          key={p.id}
+                          data-bs="queue-row"
+                          className={`q-row${openPostId === p.id ? " is-open" : ""}`}
+                        >
+                          <button type="button" className="q-openbtn" onClick={() => onOpenDetails?.(p)}>
+                            <span className="q-time">{when ? fmtTime(when) : "—"}</span>
+                            {p.media_urls?.[0] ? (
+                              <img className="db-thumb" src={p.media_urls[0]} alt="" onError={hideBrokenImg} />
+                            ) : (
+                              <span className="db-thumb is-empty" />
+                            )}
+                            <span className="db-ut">
+                              <b>{p.content || "Untitled post"}</b>
+                              {failed ? (
+                                <span className="db-usub err">
+                                  <AlertCircle size={12} aria-hidden="true" />
+                                  {failedBannerText(p, acc)}
+                                </span>
+                              ) : (
+                                <span className="db-usub">
+                                  {acc ? <ChannelTile platform={acc.platform} size={14} /> : null}
+                                  {acc ? NETWORK_LABEL[acc.platform] || acc.platform : "Channel"}
+                                  <i className="sep" />
+                                  {acc ? accountHandle(acc) || accountDisplayName(acc) : ""}
+                                  {p.post_metadata?.evergreen_source_id ? (
+                                    <span className="bs-pill nodot" style={{ marginLeft: 6 }}>
+                                      Evergreen
+                                    </span>
+                                  ) : null}
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                          <span className="q-status">
+                            <StatusBadge status={p.status} post={p} account={acc} />
+                          </span>
+                          <span className="db-uact">
+                            {failed ? (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-secondary"
+                                disabled={!!retrying}
+                                onClick={() => void retry(p.id)}
+                              >
+                                {retrying === p.id ? (
+                                  <LoaderCircle size={13} className="animate-spin" />
+                                ) : (
+                                  <RotateCcw size={13} />
+                                )}
+                                Try again
+                              </button>
+                            ) : null}
+                            <PostRowMenu
+                              post={p}
+                              account={acc}
+                              onEdit={(x) => (onEditPost || onSelectPost)?.(x)}
+                              onDelete={onDeletePost}
+                            />
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </React.Fragment>
+                );
+              })
+            )}
+          </div>
+          <div className="bs-col">
+            <div className="card">
+              <div className="bs-ch">
+                <h2>Posting times</h2>
+                <div className="row" style={{ gap: 12 }}>
+                  {platforms.length > 1 ? (
+                    <select
+                      className="q-pick"
+                      aria-label="Channel"
+                      value={platform}
+                      onChange={(event) => setPlatform(event.target.value)}
+                    >
+                      {platforms.map((item) => (
+                        <option key={item} value={item}>
+                          {NETWORK_LABEL[item] || meta(item).label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                  <button type="button" className="bs-link" onClick={() => setShowSettings(true)}>
+                    Edit
+                  </button>
+                </div>
+              </div>
+              {platforms.length === 0 ? (
+                <div className="bs-na">
+                  <b>No channels yet</b>
+                  <span>Connect a channel to set posting times.</span>
+                </div>
+              ) : loading ? (
+                <div className="bs-na">Loading…</div>
+              ) : (
+                <>
+                  {usingDefaults ? (
+                    <p className="q-note">Suggested times. Click Edit to save them or pick your own.</p>
+                  ) : null}
+                  <div className="q-week">
+                    {weekRows.map((row) => (
+                      <div className="q-wrow" key={row.weekday}>
+                        <span className="q-wd">{WEEKDAY_LABELS[row.weekday]}</span>
+                        <span className="q-times">
+                          {row.times.length ? (
+                            row.times.map((t) => (
+                              <span className="q-tp" key={t}>
+                                {slotTimeLabel(t)}
+                              </span>
+                            ))
+                          ) : (
+                            <>
+                              <span className="q-none">No posts</span>
+                              <button type="button" className="q-tp q-add" onClick={() => setShowSettings(true)}>
+                                <Plus size={12} /> Add
+                              </button>
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="q-foot">
+                    <Globe size={13} />
+                    {zoneName(timezone)} · {weekTotal} time{weekTotal === 1 ? "" : "s"} a week
+                  </div>
+                </>
+              )}
+            </div>
+            <EvergreenCard request={request} accounts={accounts} timezone={timezone} />
+            <BulkUploadCard
+              request={request}
+              timezone={timezone}
+              pickRef={pickBulkFile}
+              onScheduled={async () => {
+                await onRefresh?.();
+                await loadAll(platform);
+              }}
             />
           </div>
-        ) : (
-          groupEntries.map(([k, { d, items }]) => (
-            <div key={k} className="card">
-              <div className="card-head">
-                <h3>{dayTitle(k, d)}</h3>
-                <span className="xs subtle">
-                  {items.length} post{items.length === 1 ? "" : "s"}
-                  {qTab === "scheduled" && openSlotsByDay[k]
-                    ? ` · ${openSlotsByDay[k]} open slot${openSlotsByDay[k] === 1 ? "" : "s"}`
-                    : ""}
-                </span>
-              </div>
-              {items.map((p) => {
-                const acc = accById.get(p.connected_account_id);
-                const when = postPlacementAt(p);
-                const timeLabel = when ? fmtTime(when) : "";
-                return (
-                  <div key={p.id} className={`post${openPostId === p.id ? " eng-post-open" : ""}`}>
-                    <button
-                      type="button"
-                      className="eng-post-openbtn"
-                      onClick={() => onOpenDetails?.(p)}
-                    >
-                      <div className="time sc-time-1l">{timeLabel}</div>
-                      <IdAvatar account={acc} size={36} />
-                      <div className="body">
-                        <div className="row" style={{ gap: 8, marginBottom: 4 }}>
-                          <AcctName account={acc} accounts={accounts} />
-                          <StatusBadge status={p.status} post={p} account={acc} />
-                          {p.post_metadata?.evergreen_source_id && (
-                            <span className="badge nodot">Evergreen</span>
-                          )}
-                        </div>
-                        <div className="txt">{p.content || "Untitled post"}</div>
-                        {p.status === "failed" && (
-                          <div
-                            className="row xs"
-                            style={{ gap: 4, color: "var(--error)", marginTop: 8 }}
-                          >
-                            <AlertCircle size={14} aria-hidden="true" style={{ flex: "none" }} />
-                            {failedBannerText(p, acc)}
-                          </div>
-                        )}
-                      </div>
-                      {p.media_urls?.[0] && (
-                        <img
-                          className="thumb"
-                          src={p.media_urls[0]}
-                          alt=""
-                          style={{ objectFit: "cover" }}
-                          onError={hideBrokenImg}
-                        />
-                      )}
-                    </button>
-                    <div className="row" style={{ gap: 6 }}>
-                      {p.status === "failed" ? (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-secondary"
-                          disabled={!!retrying}
-                          onClick={() => void retry(p.id)}
-                        >
-                          {retrying === p.id ? (
-                            <LoaderCircle size={13} className="animate-spin" />
-                          ) : (
-                            <RotateCcw size={13} />
-                          )}
-                          Retry
-                        </button>
-                      ) : null}
-                      <PostRowMenu
-                        post={p}
-                        account={acc}
-                        onEdit={(x) => (onEditPost || onSelectPost)?.(x)}
-                        onDelete={onDeletePost}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ))
-        ))}
+        </div>
+      )}
       {showSettings && (
         <section className="flex flex-col gap-6">
           {error && <p className="text-xs text-danger">{error}</p>}
@@ -2283,17 +2556,7 @@ function QueueView({
                 </>
               )}
             </div>
-            <EvergreenCard request={request} accounts={accounts} timezone={timezone} />
           </div>
-          <BulkUploadCard
-            request={request}
-            timezone={timezone}
-            pickRef={pickBulkFile}
-            onScheduled={async () => {
-              await onRefresh?.();
-              await loadAll(platform);
-            }}
-          />
           <div className={`${card} p-5`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -2510,6 +2773,22 @@ export default function PublishSection({
       await afterDelete(post, { remote: true, network });
     }
   }
+  // Drafts count for the Queue tabs (server drafts plus ones kept in this session).
+  const [draftCount, setDraftCount] = useState(null);
+  useEffect(() => {
+    if (active !== "queue" || !request) return undefined;
+    let alive = true;
+    request("/publish/drafts")
+      .then((rows) => {
+        if (!alive) return;
+        const server = (Array.isArray(rows) ? rows : []).filter(Boolean);
+        setDraftCount(server.length + (Array.isArray(localDrafts) ? localDrafts.length : 0));
+      })
+      .catch(() => alive && setDraftCount(null));
+    return () => {
+      alive = false;
+    };
+  }, [active, request]); // eslint-disable-line react-hooks/exhaustive-deps
   const openedFromNav = React.useRef(null);
   useEffect(() => {
     if (!initialOpenPostId || openedFromNav.current === initialOpenPostId) return;
@@ -2535,8 +2814,8 @@ export default function PublishSection({
     <>
       {(active === "calendar" || active === "week") && (
         <>
-          {calendarHead}
           <MonthCalendar
+            ownHead
             onEditPost={(p) => setEditingPost(p)}
             onDuplicatePost={duplicatePost}
             onDeletePost={setDeletingPost}
@@ -2588,6 +2867,22 @@ export default function PublishSection({
       )}
       {active === "queue" && (
         <QueueView
+          draftCount={draftCount}
+          renderDrafts={(tabs) => (
+            <DraftsView
+              headTabs={tabs}
+              onCount={(n) => setDraftCount(n)}
+              request={request}
+              accounts={safeAccounts}
+              authorName={authorName}
+              localDrafts={localDrafts}
+              onUpdateLocalDraft={onUpdateLocalDraft}
+              onRemoveLocalDraft={onRemoveLocalDraft}
+              onCreatePost={onCreatePost}
+              onOpenDraft={onOpenDraft}
+              onRefresh={onRefresh}
+            />
+          )}
           request={request}
           accounts={safeAccounts}
           posts={safePosts}

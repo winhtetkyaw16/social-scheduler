@@ -1,6 +1,7 @@
-// Bottom bar that schedules, queues, or publishes the composer draft.
+// Create post: the Scheduling card (Date | Time | Time zone, or the next queue slot) and the
+// Schedule split button in the page header (Schedule / Post now / Add to queue / Send for approval).
 import React, { useEffect, useRef, useState } from "react";
-import { Clock3, ChevronDown, LoaderCircle, Zap, CalendarDays } from "lucide-react";
+import { Clock3, ChevronDown, LoaderCircle, Zap, CalendarDays, Globe, Lightbulb, Send, ListPlus, CalendarClock } from "lucide-react";
 
 export const PUBLISH_MODES = [
   { id: "schedule", label: "Schedule", cta: "Schedule post" },
@@ -106,15 +107,131 @@ export function useNextQueueSlot({ request, accounts, timeZone, enabled }) {
   return state;
 }
 
+export function zoneName(timeZone) {
+  const city = String(timeZone || "UTC").split("/").pop().replaceAll("_", " ");
+  let offset = "";
+  try {
+    offset =
+      new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "shortOffset" })
+        .formatToParts(new Date())
+        .find((p) => p.type === "timeZoneName")?.value || "";
+  } catch {
+    offset = "";
+  }
+  offset = offset.replace(/^GMT/, "UTC");
+  if (offset === "UTC") offset = "UTC+0";
+  return offset ? `${city} (${offset})` : city;
+}
+
+const MENU = [
+  { id: "schedule", label: "Schedule", hint: "Pick a date and time", Icon: CalendarClock },
+  { id: "now", label: "Post now", hint: "Goes out right away", Icon: Zap },
+  { id: "queue", label: "Add to queue", hint: "Next free posting time", Icon: ListPlus },
+  { id: "approval", label: "Send for approval", hint: "A teammate checks it first", Icon: Send },
+];
+
+/** Primary split button in the Create post header. "Send for approval" is an action, the rest set the mode. */
+export function ScheduleButton({ mode, setMode, busy, blocked, blockHint, noSlots, onSubmit, onApproval }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => !wrap.current?.contains(e.target) && setOpen(false);
+    const key = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open]);
+  const cta = PUBLISH_MODES.find((m) => m.id === mode)?.cta || "Schedule post";
+  const disabled = busy || blocked || (mode === "queue" && noSlots);
+  return (
+    <div className="sb-split" ref={wrap}>
+      <button
+        type="button"
+        className="btn btn-primary sb-main"
+        disabled={disabled}
+        aria-disabled={disabled}
+        title={blocked ? blockHint : mode === "queue" && noSlots ? "Set your posting times first" : undefined}
+        onClick={() => !disabled && onSubmit(mode)}
+      >
+        {busy ? <LoaderCircle size={15} className="animate-spin" /> : mode === "now" ? <Zap size={15} /> : mode === "queue" ? <ListPlus size={15} /> : <CalendarDays size={15} />}
+        {cta}
+      </button>
+      <button
+        type="button"
+        className="btn btn-primary sb-caret"
+        aria-label="More ways to post"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        data-bs="schedule-menu"
+        disabled={busy}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <ChevronDown size={15} />
+      </button>
+      {open ? (
+        <div className="sb-menu" role="menu">
+          {MENU.map(({ id, label, hint, Icon }) => (
+            <button
+              type="button"
+              role={id === "approval" ? "menuitem" : "menuitemradio"}
+              aria-checked={id === "approval" ? undefined : mode === id}
+              key={id}
+              className={mode === id ? "on" : ""}
+              onClick={() => {
+                setOpen(false);
+                if (id === "approval") onApproval();
+                else setMode(id);
+              }}
+            >
+              <Icon size={16} />
+              <span className="sb-t">
+                <b>{label}</b>
+                <span>{hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** "Best time" suggestion for the chip: next date for a weekday (Mon=0) and hour, at least an hour out. */
+export function nextBestSlot(day, hour, now = new Date()) {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, 0, 0, 0);
+  const today = (now.getDay() + 6) % 7;
+  let add = (day - today + 7) % 7;
+  d.setDate(d.getDate() + add);
+  if (d.getTime() < now.getTime() + 60 * 60 * 1000) d.setDate(d.getDate() + 7);
+  const pad = (n) => String(n).padStart(2, "0");
+  return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(hour)}:00` };
+}
+
+function dateText(value) {
+  const d = value ? new Date(`${value}T12:00:00`) : null;
+  return d && !Number.isNaN(d.getTime())
+    ? d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "long", year: "numeric" })
+    : "Pick a date";
+}
+function timeText(value) {
+  const d = value ? new Date(`2000-01-01T${value}`) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "Pick a time";
+}
+function openPicker(e) {
+  try {
+    e.currentTarget.showPicker?.();
+  } catch {
+    /* some browsers only open the picker from their own control */
+  }
+}
+
 export default function PublishBar(props) {
   const {
     mode,
-    setMode,
-    busy,
-    submit,
-    saveAsDraft,
-    whenText,
-    zoneText,
     date,
     setDate,
     time,
@@ -123,168 +240,125 @@ export default function PublishBar(props) {
     setTimeZone,
     timezones,
     minDate,
-    request,
     selectedAccounts,
     onSetupQueue,
-    onDiscard,
+    queue: q = { loading: false, slot: null, none: false },
+    bestTime = null,
     blocked = false,
     blockHint = "Fix the errors above to post",
   } = props;
-  const [whenOpen, setWhenOpen] = useState(false);
-  const q = useNextQueueSlot({
-    request,
-    accounts: selectedAccounts,
-    timeZone,
-    enabled: mode === "queue",
-  });
-  const noSlots = mode === "queue" && q.none;
-  const cta = PUBLISH_MODES.find((m) => m.id === mode)?.cta || "Schedule post";
+  const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const hourText = (h) => new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: "numeric" }).replace(/\s?(AM|PM)/i, "");
+  const ampm = (h) => (h < 12 ? "AM" : "PM");
+  const best = bestTime
+    ? {
+        label: `${DAYS[bestTime.day]} ${hourText(bestTime.hour)}–${hourText(bestTime.hour + 2)} ${ampm(bestTime.hour + 2)}`,
+        lift: bestTime.lift > 0 ? `+${Math.round(bestTime.lift * 100)}% engagement` : "",
+      }
+    : null;
 
-  // Short label so the bar fits on one row; the full text and time zone stay in the
-  // tooltip, the accessible name, and the picker.
-  const shortWhen = (() => {
-    const parsed = date && time ? new Date(`${date}T${time}`) : null;
-    return parsed && !Number.isNaN(parsed.getTime())
-      ? parsed.toLocaleString([], {
-          month: "short",
-          day: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-        })
-      : whenText;
-  })();
-
-  let detail;
-  if (mode === "schedule") {
-    detail = (
-      <span style={{ position: "relative" }} className="c2-when-wrap">
-        <button
-          type="button"
-          className="when"
-          aria-expanded={whenOpen}
-          aria-label={`Publish time: ${whenText} ${zoneText}`}
-          title={`${whenText} ${zoneText}`}
-          onClick={() => setWhenOpen((o) => !o)}
-        >
-          <CalendarDays className="ico" />
-          <span className="c2-when-text">{shortWhen}</span>
-          <ChevronDown size={14} className="subtle" />
-        </button>
-        {whenOpen && (
-          <div className="menu c2-whenpop">
-            <label className="label">
-              Date
+  return (
+    <div className={`card c2-sched${blocked ? " fix-first" : ""}`}>
+      <div className="bs-ch">
+        <h2>Scheduling</h2>
+        {mode === "schedule" && best ? (
+          <button
+            type="button"
+            className="c2-best"
+            title="Based on how your published posts did"
+            onClick={() => {
+              const next = nextBestSlot(bestTime.day, bestTime.hour);
+              setDate(next.date);
+              setTime(next.time);
+            }}
+          >
+            <Lightbulb size={14} />
+            Best time · {best.label}
+            {best.lift ? <b>{best.lift}</b> : null}
+          </button>
+        ) : null}
+      </div>
+      {mode === "schedule" ? (
+        <div className="c2-sgrid">
+          <label className="c2-field">
+            <span>Date</span>
+            <span className="c2-input">
+              <CalendarDays size={16} />
+              <span className="c2-shown">{dateText(date)}</span>
               <input
                 type="date"
+                className="c2-native"
                 min={minDate}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
+                onClick={openPicker}
+                aria-label="Date"
               />
-            </label>
-            <label className="label">
-              Time
-              <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-            </label>
-            <label className="label">
-              Time zone
-              <select value={timeZone} onChange={(e) => setTimeZone(e.target.value)}>
-                {!timezones.includes(timeZone) && <option value={timeZone}>{timeZone}</option>}
+            </span>
+          </label>
+          <label className="c2-field">
+            <span>Time</span>
+            <span className="c2-input">
+              <Clock3 size={16} />
+              <span className="c2-shown">{timeText(time)}</span>
+              <input
+                type="time"
+                className="c2-native"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                onClick={openPicker}
+                aria-label="Time"
+              />
+            </span>
+          </label>
+          <label className="c2-field">
+            <span>Time zone</span>
+            <span className="c2-input">
+              <Globe size={16} />
+              <select value={timeZone} onChange={(e) => setTimeZone(e.target.value)} aria-label="Time zone">
+                {!timezones.includes(timeZone) && <option value={timeZone}>{zoneName(timeZone)}</option>}
                 {timezones.map((tz) => (
                   <option key={tz} value={tz}>
-                    {tz.replaceAll("_", " ")}
+                    {zoneName(tz)}
                   </option>
                 ))}
               </select>
-            </label>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setWhenOpen(false)}
-            >
-              Done
-            </button>
-          </div>
-        )}
-      </span>
-    );
-  } else if (mode === "queue") {
-    detail = (
-      <span className="c2-pinfo" aria-live="polite">
-        <Clock3 className="ico" />
-        {!selectedAccounts.length ? (
-          "Pick a channel to see the next slot"
-        ) : q.loading && !q.slot ? (
-          "Finding next slot…"
-        ) : q.none ? (
-          <>
-            No queue times set{" "}
-            <a
-              className="c2-plink"
-              onClick={onSetupQueue}
-              role="link"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") onSetupQueue?.();
-              }}
-            >
-              Set up
-            </a>
-          </>
-        ) : q.slot ? (
-          `Next slot: ${formatSlot(q.slot.scheduled_at, timeZone)}`
-        ) : (
-          "Next slot"
-        )}
-      </span>
-    );
-  } else {
-    detail = (
-      <span className="c2-pinfo">
-        <Zap className="ico" />
-        Publishes immediately
-      </span>
-    );
-  }
-
-  return (
-    <div className={`abar c2-pbar ${blocked ? "fix-first" : ""}`}>
-      {onDiscard && (
-        <button type="button" className="btn btn-ghost c2-pdiscard" onClick={onDiscard}>
-          Discard
-        </button>
+              <ChevronDown size={14} className="c2-caret" />
+            </span>
+          </label>
+        </div>
+      ) : (
+        <div className="c2-sinfo" aria-live="polite">
+          {mode === "queue" ? (
+            <>
+              <Clock3 size={16} />
+              {!selectedAccounts.length ? (
+                "Pick a channel to see the next posting time"
+              ) : q.loading && !q.slot ? (
+                "Finding the next posting time…"
+              ) : q.none ? (
+                <>
+                  You haven’t set posting times for every channel yet.{" "}
+                  <button type="button" className="bs-link" onClick={onSetupQueue}>
+                    Set posting times
+                  </button>
+                </>
+              ) : q.slot ? (
+                <>
+                  Goes out at the next posting time: <b>{formatSlot(q.slot.scheduled_at, timeZone)}</b>
+                </>
+              ) : (
+                "Goes out at the next posting time"
+              )}
+            </>
+          ) : (
+            <>
+              <Zap size={16} />
+              Goes out as soon as you click Post now.
+            </>
+          )}
+        </div>
       )}
-      <button
-        type="button"
-        className="btn btn-secondary c2-pdraft"
-        onClick={() => void saveAsDraft()}
-        disabled={busy}
-      >
-        Save draft
-      </button>
-      <span className="grow c2-pgrow" />
-      <div className="c2-pctl">
-        <PublishModeControl
-          mode={mode}
-          onChange={(m) => {
-            setMode(m);
-            setWhenOpen(false);
-          }}
-        />
-        <div className="c2-pdet">{detail}</div>
-      </div>
-      <button
-        type="button"
-        className="btn btn-primary c2-pbtn"
-        disabled={busy || noSlots || blocked}
-        aria-disabled={busy || noSlots || blocked}
-        title={blocked ? blockHint : undefined}
-        onClick={() => {
-          if (!blocked) submit(mode);
-        }}
-      >
-        {busy ? <LoaderCircle size={15} className="animate-spin" /> : null}
-        {cta}
-      </button>
       {blocked && (
         <p className="c2-fixhint sm muted" role="status">
           {blockHint}

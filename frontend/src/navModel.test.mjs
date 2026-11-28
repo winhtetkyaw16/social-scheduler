@@ -6,6 +6,12 @@ import {
   navBadge,
   navItemFor,
   navItemHeight,
+  CHANNEL_ROW_LIMIT,
+  SIDEBAR_COLLAPSED_KEY,
+  channelRowLimit,
+  readSidebarCollapsed,
+  writeSidebarCollapsed,
+  channelTooltip,
   sidebarChannels,
   unreadAfterMarkAllRead,
 } from "./navModel.js";
@@ -99,4 +105,42 @@ test("your channels: network order, waiting counts, reconnect flag, +N more", ()
   assert.equal(rows.find((row) => row.id === "x").scheduled, 0);
   assert.deepEqual(sidebarChannels([], [], 6), { rows: [], hidden: [], more: 0 });
   assert.deepEqual(sidebarChannels(null, null), { rows: [], hidden: [], more: 0 });
+});
+
+test("channelTooltip names the channel and flags reconnect or waiting posts", () => {
+  const acc = { id: "a", platform: "instagram", account_name: "Harbor Coffee Co." };
+  assert.equal(channelTooltip({ account: acc, reconnect: false, scheduled: 0 }), "Harbor Coffee Co. \u00b7 Instagram");
+  assert.equal(
+    channelTooltip({ account: acc, reconnect: true, scheduled: 3 }),
+    "Harbor Coffee Co. \u00b7 Instagram \u2014 needs reconnecting",
+  );
+  assert.equal(
+    channelTooltip({ account: { platform: "x" }, reconnect: false, scheduled: 2 }),
+    "X \u2014 2 waiting to go out",
+  );
+  assert.equal(channelTooltip(null), "");
+});
+
+test("sidebar channel row shows every channel up to the limit", () => {
+  const accounts = Array.from({ length: 10 }, (_, i) => ({ id: `a${i}`, platform: "instagram", account_name: `A${i}` }));
+  const { rows, more } = sidebarChannels(accounts, [], CHANNEL_ROW_LIMIT);
+  assert.equal(rows.length, 10);
+  assert.equal(more, 0);
+});
+
+test("sidebar collapsed state is remembered and survives broken storage", () => {
+  const data = {};
+  const storage = { getItem: (k) => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = String(v); } };
+  assert.equal(readSidebarCollapsed(storage), false);
+  writeSidebarCollapsed(storage, true);
+  assert.equal(data[SIDEBAR_COLLAPSED_KEY], "1");
+  assert.equal(readSidebarCollapsed(storage), true);
+  writeSidebarCollapsed(storage, false);
+  assert.equal(readSidebarCollapsed(storage), false);
+  const broken = { getItem: () => { throw new Error("no"); }, setItem: () => { throw new Error("no"); } };
+  assert.equal(readSidebarCollapsed(broken), false);
+  assert.doesNotThrow(() => writeSidebarCollapsed(broken, true));
+  assert.equal(readSidebarCollapsed(null), false);
+  assert.equal(channelRowLimit(true), 3);
+  assert.equal(channelRowLimit(false), CHANNEL_ROW_LIMIT);
 });

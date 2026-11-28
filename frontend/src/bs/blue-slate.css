@@ -96,6 +96,8 @@ html.dark .scd .bs-seg button.on { background: var(--surface-3); box-shadow: non
 .scd .bs-kd .up { color: var(--success); font-weight: 500; }
 .scd .bs-kd .down { color: var(--text-2); font-weight: 500; }
 @media (max-width: 1279px) { .scd .bs-grid { grid-template-columns: minmax(0, 1fr); } }
+/* Phone / tablet: the sidebar is hidden (drawer instead), so the page takes the full width. */
+@media (max-width: 1023px) { .scd .app { grid-template-columns: minmax(0, 1fr); background: none; } }
 @media (max-width: 1023px) { .scd .bs-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .scd .content { padding: 16px; } }
 
 /* Keep the Create post preview exactly as before: restore the old control sizes inside it. */

@@ -5,7 +5,6 @@ import {
   Bell,
   CalendarDays,
   CheckCircle,
-  ChevronDown,
   FileText,
   Home,
   Inbox,
@@ -16,8 +15,9 @@ import {
   MessageSquare,
   Moon,
   MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
-  Search,
   Settings2,
   Share2,
   SlidersHorizontal,
@@ -27,10 +27,18 @@ import {
 } from "lucide-react";
 import lockupLight from "../assets/brand/socialcastly-lockup-light.png";
 import lockupDark from "../assets/brand/socialcastly-lockup-dark.png";
-import { Avatar, IdAvatar, accountDisplayName } from "../sc/ui.jsx";
-import { networkLabel } from "../accountCaptions.js";
-import { NAV_GROUPS, menuUnreadDot, navBadge, sidebarChannels } from "../navModel.js";
-import { searchWorkspace } from "../bs/search.js";
+import brandMark from "../assets/brand/socialcastly-mark-256.png";
+import { Avatar, IdAvatar } from "../sc/ui.jsx";
+import {
+  NAV_GROUPS,
+  channelRowLimit,
+  channelTooltip,
+  menuUnreadDot,
+  navBadge,
+  readSidebarCollapsed,
+  sidebarChannels,
+  writeSidebarCollapsed,
+} from "../navModel.js";
 
 const ICONS = {
   home: Home,
@@ -59,7 +67,7 @@ export function BrandLockup({ size = "xl" }) {
   );
 }
 
-function NavList({ counts, activeId, isActive, mobile, onNavigate }) {
+function NavList({ counts, activeId, isActive, mobile, collapsed = false, onNavigate }) {
   return (
     <div className="snav-nav">
       {NAV_GROUPS.map((group) => (
@@ -76,6 +84,8 @@ function NavList({ counts, activeId, isActive, mobile, onNavigate }) {
                   href={`#${item.id}`}
                   className={`snav-item${on ? " is-on" : ""}${mobile ? " is-m" : ""}`}
                   aria-current={on ? "page" : undefined}
+                  title={collapsed ? (badge ? `${item.label} (${badge.text})` : item.label) : undefined}
+                  aria-label={collapsed ? item.label : undefined}
                   onClick={(event) => {
                     event.preventDefault();
                     onNavigate(item.id);
@@ -96,52 +106,56 @@ function NavList({ counts, activeId, isActive, mobile, onNavigate }) {
   );
 }
 
-/** Compact list of connected accounts; clicking a row opens the Account overview panel. */
-function YourChannels({ accounts, posts, activeAccountId, onOpenAccount, onConnectChannel }) {
+/** Connected accounts as a row of avatar circles (wraps); clicking one opens the Account overview panel. */
+function YourChannels({ accounts, posts, activeAccountId, onOpenAccount, onConnectChannel, collapsed = false }) {
   const [expanded, setExpanded] = useState(false);
-  const { rows, hidden, more } = useMemo(() => sidebarChannels(accounts, posts, 6), [accounts, posts]);
+  // Show every channel (a few on the narrow rail); only collapse when the list is very long.
+  const limit = channelRowLimit(collapsed);
+  const { rows, hidden, more } = useMemo(() => sidebarChannels(accounts, posts, limit), [accounts, posts, limit]);
   const shown = expanded ? [...rows, ...hidden] : rows;
   return (
     <div className="snav-chans" aria-label="Your channels">
       <div className="snav-label">Your channels</div>
-      {shown.map((row) => (
+      <div className="snav-cgrid">
+        {shown.map((row) => {
+          const tip = channelTooltip(row);
+          return (
+            <button
+              type="button"
+              key={row.id}
+              data-bs="side-channel"
+              className={`snav-cbtn${activeAccountId === row.id ? " is-on" : ""}${row.reconnect ? " is-warn" : ""}`}
+              onClick={() => onOpenAccount?.(row.id)}
+              title={tip}
+              aria-label={tip}
+              aria-pressed={activeAccountId === row.id}
+            >
+              <IdAvatar account={row.account} size={32} />
+              {row.reconnect ? <span className="snav-cdot" aria-hidden="true" /> : null}
+            </button>
+          );
+        })}
+        {more > 0 ? (
+          <button
+            type="button"
+            className="snav-cbtn snav-cmore-btn"
+            onClick={() => setExpanded((value) => !value)}
+            title={expanded ? "Show fewer channels" : `Show ${more} more channels`}
+            aria-label={expanded ? "Show fewer channels" : `Show ${more} more channels`}
+          >
+            {expanded ? "\u2013" : `+${more}`}
+          </button>
+        ) : null}
         <button
           type="button"
-          key={row.id}
-          data-bs="side-channel"
-          className={`snav-crow${activeAccountId === row.id ? " is-on" : ""}`}
-          onClick={() => onOpenAccount?.(row.id)}
-          title={`${accountDisplayName(row.account)} · ${networkLabel(row.account.platform)}`}
+          className="snav-cbtn snav-cadd-btn"
+          onClick={() => onConnectChannel?.()}
+          title="Connect a channel"
+          aria-label="Connect a channel"
         >
-          <span className="snav-cav">
-            <IdAvatar account={row.account} size={24} />
-            {row.reconnect ? <span className="snav-cdot" aria-hidden="true" /> : null}
-          </span>
-          <span className="snav-cname">{row.label}</span>
-          {row.reconnect ? (
-            <span className="snav-crec">Reconnect</span>
-          ) : row.scheduled ? (
-            <span className="snav-ccount" aria-label={`${row.scheduled} waiting to go out`}>
-              {row.scheduled}
-            </span>
-          ) : null}
+          <Plus size={16} strokeWidth={2} aria-hidden="true" />
         </button>
-      ))}
-      {more > 0 ? (
-        <button type="button" className="snav-cmore" onClick={() => setExpanded((value) => !value)}>
-          {expanded ? "Show less" : `+${more} more`}
-          <ChevronDown
-            size={14}
-            strokeWidth={1.75}
-            style={{ transform: expanded ? "rotate(180deg)" : "none" }}
-            aria-hidden="true"
-          />
-        </button>
-      ) : null}
-      <button type="button" className="snav-cadd" onClick={() => onConnectChannel?.()}>
-        <Plus size={14} strokeWidth={2} />
-        Connect a channel
-      </button>
+      </div>
     </div>
   );
 }
@@ -200,15 +214,44 @@ function UserFooter({ user, dark, onToggleTheme, onSignOut, onSettings }) {
 }
 
 export function AppSidebar(props) {
+  const [collapsed, setCollapsed] = useState(() =>
+    typeof window === "undefined" ? false : readSidebarCollapsed(window.localStorage),
+  );
+  useEffect(() => {
+    // The page grid reads --sidebar-w; the class on <html> narrows it for the icon rail.
+    document.documentElement.classList.toggle("sb-collapsed", collapsed);
+    writeSidebarCollapsed(window.localStorage, collapsed);
+  }, [collapsed]);
+  useEffect(() => () => document.documentElement.classList.remove("sb-collapsed"), []);
+  const toggleLabel = collapsed ? "Expand menu" : "Collapse menu";
+  const toggle = (
+    <button
+      type="button"
+      className="snav-collapse"
+      onClick={() => setCollapsed((value) => !value)}
+      title={toggleLabel}
+      aria-label={toggleLabel}
+      aria-expanded={!collapsed}
+    >
+      {collapsed ? <PanelLeftOpen size={16} strokeWidth={1.75} /> : <PanelLeftClose size={16} strokeWidth={1.75} />}
+    </button>
+  );
   return (
-    <aside className="sidebar sc-sidebar snav-side">
+    <aside className={`sidebar sc-sidebar snav-side${collapsed ? " is-collapsed" : ""}`}>
+      {/* Same height as the top bar so the logo lines up with it. */}
       <div className="snav-brand">
-        <BrandLockup />
+        {collapsed ? (
+          <img className="snav-mark" src={brandMark} alt="SocialCastly" width={28} height={28} />
+        ) : (
+          <BrandLockup />
+        )}
+        {collapsed ? null : toggle}
       </div>
+      {collapsed ? <div className="snav-rail-toggle">{toggle}</div> : null}
       <nav aria-label="Main navigation" className="snav-scroll">
-        <NavList {...props} mobile={false} />
+        <NavList {...props} mobile={false} collapsed={collapsed} />
       </nav>
-      <YourChannels {...props} />
+      <YourChannels {...props} collapsed={collapsed} />
       <UserFooter
         user={props.user}
         dark={props.dark}
@@ -217,92 +260,6 @@ export function AppSidebar(props) {
         onSettings={() => props.onNavigate?.("settings")}
       />
     </aside>
-  );
-}
-
-/** Search posts and channels already loaded in the workspace. */
-function TopSearch({ posts, accounts, onOpenPost, onOpenAccount }) {
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
-  const input = useRef(null);
-  const box = useRef(null);
-  const results = useMemo(() => searchWorkspace(query, posts, accounts), [query, posts, accounts]);
-  useEffect(() => {
-    const onKey = (event) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        input.current?.focus();
-        setOpen(true);
-      }
-    };
-    const close = (event) => {
-      if (!box.current?.contains(event.target)) setOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("mousedown", close);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("mousedown", close);
-    };
-  }, []);
-  const showList = open && query.trim().length > 0;
-  return (
-    <div className="snav-search" ref={box}>
-      <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-      <input
-        ref={input}
-        type="search"
-        value={query}
-        placeholder="Search posts, channels"
-        aria-label="Search posts and channels"
-        onFocus={() => setOpen(true)}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setOpen(true);
-        }}
-        onKeyDown={(event) => event.key === "Escape" && setOpen(false)}
-      />
-      <kbd>⌘K</kbd>
-      {showList ? (
-        <div className="snav-search-pop" role="listbox">
-          {results.channels.length === 0 && results.posts.length === 0 ? (
-            <p className="snav-search-empty">Nothing matches “{query.trim()}”.</p>
-          ) : null}
-          {results.channels.length ? <div className="snav-search-h">Channels</div> : null}
-          {results.channels.map((account) => (
-            <button
-              type="button"
-              key={account.id}
-              role="option"
-              onClick={() => {
-                setOpen(false);
-                onOpenAccount?.(account.id);
-              }}
-            >
-              <IdAvatar account={account} size={20} />
-              <span className="grow">{accountDisplayName(account)}</span>
-              <span className="snav-search-m">{networkLabel(account.platform)}</span>
-            </button>
-          ))}
-          {results.posts.length ? <div className="snav-search-h">Posts</div> : null}
-          {results.posts.map(({ post, account }) => (
-            <button
-              type="button"
-              key={post.id}
-              role="option"
-              onClick={() => {
-                setOpen(false);
-                onOpenPost?.(post);
-              }}
-            >
-              {account ? <IdAvatar account={account} size={20} /> : null}
-              <span className="grow snav-search-t">{post.content || "Untitled post"}</span>
-              <span className="snav-search-m">{post.status}</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
   );
 }
 
@@ -329,7 +286,6 @@ export function AppTopbar({
       <span className="snav-mlogo">
         <BrandLockup size="base" />
       </span>
-      <TopSearch posts={posts} accounts={accounts} onOpenPost={onOpenPost} onOpenAccount={onOpenAccount} />
       <div className="snav-desk">
         <button
           type="button"

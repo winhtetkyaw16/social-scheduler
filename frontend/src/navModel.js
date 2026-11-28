@@ -117,3 +117,42 @@ export function sidebarChannels(accounts = [], posts = [], limit = 6) {
   const max = Math.max(0, Number(limit) || 0);
   return { rows: rows.slice(0, max), hidden: rows.slice(max), more: Math.max(0, rows.length - max) };
 }
+
+/** Sidebar "Your channels" row: show this many avatar circles before a "+N" toggle. */
+export const CHANNEL_ROW_LIMIT = 24;
+
+/** Tooltip / accessible name for one avatar circle in the sidebar channel row. */
+export function channelTooltip(row) {
+  if (!row || !row.account) return "";
+  const account = row.account;
+  const network = NETWORK_NAMES[account.platform] || account.platform || "";
+  const name = account.account_name || network;
+  const parts = [name === network ? network : `${name} \u00b7 ${network}`];
+  if (row.reconnect) parts.push("needs reconnecting");
+  else if (row.scheduled) parts.push(`${row.scheduled} waiting to go out`);
+  return parts.join(" \u2014 ");
+}
+
+/** Desktop sidebar collapsed (icon-only rail) state, remembered in this browser. */
+export const SIDEBAR_COLLAPSED_KEY = "sc_sidebar_collapsed";
+
+export function readSidebarCollapsed(storage) {
+  try {
+    return storage?.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function writeSidebarCollapsed(storage, collapsed) {
+  try {
+    storage?.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? "1" : "0");
+  } catch {
+    /* private mode or full storage: keep the in-memory state only */
+  }
+}
+
+/** How many channel circles fit before "+N" in the sidebar: fewer on the narrow rail. */
+export function channelRowLimit(collapsed) {
+  return collapsed ? 3 : CHANNEL_ROW_LIMIT;
+}

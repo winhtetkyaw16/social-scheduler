@@ -6,7 +6,6 @@ import {
   CalendarDays,
   CheckCircle,
   ChevronDown,
-  ChevronsUpDown,
   FileText,
   Home,
   Inbox,
@@ -93,24 +92,6 @@ function NavList({ counts, activeId, isActive, mobile, onNavigate }) {
           </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-function WorkspaceSwitcher({ workspace, channels }) {
-  const name = workspace || "My Workspace";
-  return (
-    <div className="snav-ws" title={name}>
-      <span className="snav-ws-tile" aria-hidden="true">
-        {name.trim().charAt(0).toUpperCase() || "S"}
-      </span>
-      <span className="snav-ws-name">
-        <b>{name}</b>
-        <span>
-          {channels} channel{channels === 1 ? "" : "s"}
-        </span>
-      </span>
-      <ChevronsUpDown size={14} strokeWidth={1.75} aria-hidden="true" />
     </div>
   );
 }
@@ -221,7 +202,9 @@ function UserFooter({ user, dark, onToggleTheme, onSignOut, onSettings }) {
 export function AppSidebar(props) {
   return (
     <aside className="sidebar sc-sidebar snav-side">
-      <WorkspaceSwitcher workspace={props.workspace} channels={props.channels} />
+      <div className="snav-brand">
+        <BrandLockup />
+      </div>
       <nav aria-label="Main navigation" className="snav-scroll">
         <NavList {...props} mobile={false} />
       </nav>
@@ -396,7 +379,9 @@ export function AppMenu({ open, onClose, ...props }) {
       <button type="button" className="snav-scrim" aria-label="Close menu" onClick={() => onClose(false)} />
       <aside className="snav-drawer" aria-label="Menu">
         <div className="snav-drawer-head">
-          <WorkspaceSwitcher workspace={props.workspace} channels={props.channels} />
+          <div className="snav-brand">
+            <BrandLockup size="base" />
+          </div>
           <button type="button" className="snav-icon" aria-label="Close menu" onClick={() => onClose(false)}>
             <X size={20} strokeWidth={2} />
           </button>

@@ -1,4 +1,4 @@
-/* Blue-slate shell: charcoal sidebar (both themes), 56px top bar, phone drawer. */
+/* Blue-slate shell: sidebar follows the theme (light / dark), 56px top bar, phone drawer. */
 
 .scd .snav-side {
   background: var(--side);
@@ -15,19 +15,10 @@
   flex-direction: column;
 }
 .snav-logo { display: flex; align-items: center; gap: 8px; padding: 0 8px; margin-bottom: 32px; }
+.snav-brand { flex: none; display: flex; align-items: center; height: 56px; padding: 0 12px; }
+.snav-brand .snav-logo { margin: 0; padding: 0 8px; }
+.snav-drawer-head .snav-brand { height: auto; padding: 0; }
 
-/* workspace switcher */
-.snav-ws {
-  margin: 8px 12px; padding: 6px 8px; display: flex; align-items: center; gap: 10px;
-  border: 1px solid var(--side-line); border-radius: 8px; color: var(--side-text); flex: none;
-}
-.snav-ws-tile {
-  width: 32px; height: 32px; border-radius: 6px; background: var(--primary); color: #fff;
-  font-weight: 600; display: grid; place-items: center; flex: none;
-}
-.snav-ws-name { flex: 1; min-width: 0; }
-.snav-ws-name b { display: block; font-weight: 500; color: var(--side-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 20px; }
-.snav-ws-name span { display: block; font-size: 12px; line-height: 16px; color: var(--side-text); }
 
 /* nav */
 .snav-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 8px; scrollbar-width: thin; }
@@ -48,15 +39,15 @@
   .snav-item:hover:not(.is-on) { background: var(--side-hover); color: var(--side-hi); }
   .snav-icon:hover { background: var(--surface-2); color: var(--text); }
 }
-.snav-item.is-on { background: var(--side-on); color: #fff; }
-.snav-item.is-on svg { color: #60A5FA; }
+.snav-item.is-on { background: var(--side-on); color: var(--side-on-text); }
+.snav-item.is-on svg { color: var(--side-on-icon); }
 .snav-item:focus-visible, .snav-crow:focus-visible, .snav-cadd:focus-visible, .snav-cmore:focus-visible, .snav-me-more:focus-visible {
-  outline: 2px solid #3B82F6; outline-offset: -2px;
+  outline: 2px solid var(--focus); outline-offset: -2px;
 }
 .snav-label-text { flex: 1; }
 .snav-badge {
   margin-left: auto; padding: 0 6px; border-radius: 6px; font-size: 12px; line-height: 16px; font-weight: 500;
-  background: #1E293B; color: var(--side-text); font-variant-numeric: tabular-nums;
+  background: var(--side-badge); color: var(--side-text); font-variant-numeric: tabular-nums;
 }
 .snav-badge.is-strong { background: var(--primary); color: #fff; }
 
@@ -68,13 +59,13 @@
   border-radius: 6px; font-weight: 500; font-size: 14px; color: var(--side-text); background: transparent; border: 0; text-align: left;
 }
 .snav-crow:hover, .snav-cmore:hover, .snav-cadd:hover { background: var(--side-hover); color: var(--side-hi); }
-.snav-crow.is-on { background: var(--side-on); color: #fff; }
+.snav-crow.is-on { background: var(--side-on); color: var(--side-on-text); }
 .snav-cav { position: relative; flex: none; display: inline-flex; }
 .snav-cav .idv-b { box-shadow: 0 0 0 1.5px var(--side); }
 .snav-cdot { position: absolute; top: -2px; left: -2px; width: 8px; height: 8px; border-radius: 50%; background: #EF4444; box-shadow: 0 0 0 1.5px var(--side); }
 .snav-cname { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.snav-ccount { flex: none; font-size: 12px; line-height: 16px; padding: 0 5px; border-radius: 4px; background: #1E293B; color: var(--side-text); font-variant-numeric: tabular-nums; }
-.snav-crec { flex: none; font-size: 12px; line-height: 16px; color: #FCA5A5; font-weight: 500; }
+.snav-ccount { flex: none; font-size: 12px; line-height: 16px; padding: 0 5px; border-radius: 4px; background: var(--side-badge); color: var(--side-text); font-variant-numeric: tabular-nums; }
+.snav-crec { flex: none; font-size: 12px; line-height: 16px; color: var(--side-warn); font-weight: 500; }
 .snav-cadd { color: var(--side-hi); margin-top: 2px; }
 
 /* user footer */
@@ -139,7 +130,7 @@ html.dark .snav-account .avatar { background: #334155 !important; color: #F1F5F9
 }
 .snav-drawer .snav-nav { padding: 0 12px; }
 .snav-drawer-head { display: flex; align-items: center; justify-content: space-between; padding-right: 8px; }
-.snav-drawer-head .snav-ws { flex: 1; }
+.snav-drawer-head .snav-brand { flex: 1; }
 .snav-drawer-head .snav-icon { color: var(--side-text); }
 @keyframes snav-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
 

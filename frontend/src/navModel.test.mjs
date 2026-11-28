@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  ACCOUNT_MENU_ITEMS,
   NAV_GROUPS,
   menuUnreadDot,
   navBadge,
@@ -28,7 +29,7 @@ test("nav groups, order, and icons match the spec", () => {
   assert.equal(NAV_GROUPS[0].items.find((item) => item.label === "Inbox").icon, "inbox");
   assert.deepEqual(
     NAV_GROUPS[2].items.map((item) => item.label),
-    ["Channels", "Team", "Settings"],
+    ["Team"],
   );
   assert.deepEqual(
     NAV_GROUPS[3].items.map((item) => [item.label, item.icon]),
@@ -62,6 +63,21 @@ test("inbox badge and the menu dot clear at zero and right after mark all read",
   assert.equal(navBadge("inbox", { inbox: 0 }), null);
   assert.equal(menuUnreadDot(0), false);
   assert.equal(menuUnreadDot(null), false);
+});
+
+test("Channels and Settings left the sidebar but stay reachable from the account menu", () => {
+  const ids = NAV_GROUPS.flatMap((group) => group.items.map((item) => item.id));
+  assert.equal(ids.includes("accounts"), false);
+  assert.equal(ids.includes("settings"), false);
+  assert.equal(ids.includes("team"), true);
+  assert.deepEqual(
+    ACCOUNT_MENU_ITEMS.map((item) => [item.id, item.label]),
+    [
+      ["settings", "Settings"],
+      ["accounts", "Manage channels"],
+    ],
+  );
+  for (const group of NAV_GROUPS) assert.ok(group.items.length > 0, `${group.label} is not empty`);
 });
 
 test("drafts and media library are not in the sidebar; drafts lights up Queue", () => {

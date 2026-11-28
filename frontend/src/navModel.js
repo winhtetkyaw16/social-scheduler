@@ -14,14 +14,8 @@ export const NAV_GROUPS = [
     ],
   },
   { label: "Insights", items: [{ id: "analytics", label: "Analytics", icon: "bar-chart" }] },
-  {
-    label: "Manage",
-    items: [
-      { id: "accounts", label: "Channels", icon: "share-2" },
-      { id: "team", label: "Team", icon: "users" },
-      { id: "settings", label: "Settings", icon: "sliders-horizontal" },
-    ],
-  },
+  // Channels and Settings moved out of the sidebar: see ACCOUNT_MENU_ITEMS.
+  { label: "Manage", items: [{ id: "team", label: "Team", icon: "users" }] },
   {
     label: "More",
     items: [
@@ -29,6 +23,15 @@ export const NAV_GROUPS = [
       { id: "community", label: "Community", icon: "message-square" },
     ],
   },
+];
+
+/**
+ * Account menus (top-right avatar and the sidebar "..." menu). Channels is also reachable from
+ * the "Manage" link next to "Your channels" and the channel avatars / "+" circle.
+ */
+export const ACCOUNT_MENU_ITEMS = [
+  { id: "settings", label: "Settings", icon: "settings" },
+  { id: "accounts", label: "Manage channels", icon: "share-2" },
 ];
 
 /** Which sidebar item lights up for a screen that has no item of its own. */

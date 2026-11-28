@@ -121,6 +121,30 @@ html.sb-collapsed { --sidebar-w: 64px; }
 .snav-me-menu button { width: 100%; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 6px; color: var(--text); font-size: 14px; background: transparent; border: 0; text-align: left; }
 .snav-me-menu button:hover { background: var(--surface-2); }
 
+/* "Your channels" heading with a Manage link to the Channels page */
+.snav-chans-head { display: flex; align-items: center; justify-content: space-between; }
+.snav-chans-manage {
+  border: 0; background: transparent; padding: 0 4px; border-radius: 4px; cursor: pointer;
+  font: inherit; font-size: 12px; color: var(--side-label);
+}
+.snav-chans-manage:hover { color: var(--side-hi); text-decoration: underline; }
+.snav-chans-manage:focus-visible { outline: 2px solid var(--side-on-icon); outline-offset: 1px; }
+
+/* top-right avatar menu */
+.snav-acct { position: relative; display: flex; align-items: center; margin-left: 8px; }
+.snav-acct .snav-account { margin: 0; padding: 0; border: 0; background: transparent; border-radius: 999px; cursor: pointer; }
+.snav-acct .snav-account:focus-visible { outline: 2px solid var(--primary, #7C3AED); outline-offset: 2px; }
+.snav-acct.is-mobile { margin-left: 0; }
+.snav-acct-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: 220px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-md); padding: 4px;
+}
+.snav-acct-head { padding: 6px 8px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--border); min-width: 0; }
+.snav-acct-head b { display: block; font-weight: 500; color: var(--text); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snav-acct-head span { display: block; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snav-acct-menu button { width: 100%; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 6px; color: var(--text); font-size: 14px; background: transparent; border: 0; text-align: left; }
+.snav-acct-menu button:hover { background: var(--surface-2); }
+
 /* top bar */
 .scd .snav-top { height: var(--topbar-h); padding: 0 24px; gap: 8px; justify-content: space-between; background: var(--surface); border-bottom: 1px solid var(--border); }
 .snav-desk { display: flex; align-items: center; gap: 8px; margin-left: auto; }
@@ -129,9 +153,9 @@ html.sb-collapsed { --sidebar-w: 64px; }
   display: inline-flex; align-items: center; justify-content: center; position: relative; border-radius: 8px;
 }
 .scd .snav-new { height: 32px; padding: 0 12px; gap: 6px; margin-left: 8px; }
-.snav-account { display: flex; align-items: center; margin-left: 8px; color: inherit; text-decoration: none; }
-.snav-account .avatar { color: #0F172A !important; }
-html.dark .snav-account .avatar { background: #334155 !important; color: #F1F5F9 !important; }
+.snav-account { display: flex; align-items: center; color: inherit; text-decoration: none; }
+.snav-desk .snav-account .avatar { color: #0F172A !important; }
+html.dark .snav-desk .snav-account .avatar { background: #334155 !important; color: #F1F5F9 !important; }
 .snav-burger, .snav-mlogo, .snav-mob { display: none; }
 .snav-mlogo .snav-logo { margin: 0; padding: 0; height: 40px; align-items: center; }
 .snav-dot {

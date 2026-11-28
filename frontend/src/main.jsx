@@ -3369,6 +3369,8 @@ function App() {
             onNotifications={() => goToTab("notifications")}
             onNewPost={() => openStudio()}
             onAccount={() => goToTab("settings")}
+            onNavigate={(id) => goToTab(id)}
+            onSignOut={logout}
             user={user}
             inboxUnread={inboxUnread}
             onOpenMenu={openNav}

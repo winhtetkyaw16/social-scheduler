@@ -18,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Settings,
   Settings2,
   Share2,
   SlidersHorizontal,
@@ -30,6 +31,7 @@ import lockupDark from "../assets/brand/socialcastly-lockup-dark.png";
 import brandMark from "../assets/brand/socialcastly-mark-256.png";
 import { Avatar, IdAvatar } from "../sc/ui.jsx";
 import {
+  ACCOUNT_MENU_ITEMS,
   NAV_GROUPS,
   channelRowLimit,
   channelTooltip,
@@ -107,7 +109,15 @@ function NavList({ counts, activeId, isActive, mobile, collapsed = false, onNavi
 }
 
 /** Connected accounts as a row of avatar circles (wraps); clicking one opens the Account overview panel. */
-function YourChannels({ accounts, posts, activeAccountId, onOpenAccount, onConnectChannel, collapsed = false }) {
+function YourChannels({
+  accounts,
+  posts,
+  activeAccountId,
+  onOpenAccount,
+  onConnectChannel,
+  onNavigate,
+  collapsed = false,
+}) {
   const [expanded, setExpanded] = useState(false);
   // Show every channel (a few on the narrow rail); only collapse when the list is very long.
   const limit = channelRowLimit(collapsed);
@@ -115,7 +125,17 @@ function YourChannels({ accounts, posts, activeAccountId, onOpenAccount, onConne
   const shown = expanded ? [...rows, ...hidden] : rows;
   return (
     <div className="snav-chans" aria-label="Your channels">
-      <div className="snav-label">Your channels</div>
+      <div className="snav-label snav-chans-head">
+        <span>Your channels</span>
+        <button
+          type="button"
+          className="snav-chans-manage"
+          onClick={() => onNavigate?.("accounts")}
+          title="Manage channels"
+        >
+          Manage
+        </button>
+      </div>
       <div className="snav-cgrid">
         {shown.map((row) => {
           const tip = channelTooltip(row);
@@ -160,9 +180,10 @@ function YourChannels({ accounts, posts, activeAccountId, onOpenAccount, onConne
   );
 }
 
-function UserFooter({ user, dark, onToggleTheme, onSignOut, onSettings }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
+const MENU_ICONS = { settings: Settings2, "share-2": Share2 };
+
+/** Close a popup menu on an outside click or Escape. */
+function usePopupClose(open, setOpen, ref) {
   useEffect(() => {
     if (!open) return undefined;
     const close = (event) => {
@@ -175,7 +196,26 @@ function UserFooter({ user, dark, onToggleTheme, onSignOut, onSettings }) {
       document.removeEventListener("mousedown", close);
       document.removeEventListener("keydown", esc);
     };
-  }, [open]);
+  }, [open, setOpen, ref]);
+}
+
+/** Settings + Manage channels, shared by the sidebar "..." menu and the top-right avatar menu. */
+function AccountMenuItems({ onPick }) {
+  return ACCOUNT_MENU_ITEMS.map((item) => {
+    const Icon = MENU_ICONS[item.icon] || Settings;
+    return (
+      <button type="button" role="menuitem" key={item.id} onClick={() => onPick(item.id)}>
+        <Icon size={14} strokeWidth={1.75} />
+        {item.label}
+      </button>
+    );
+  });
+}
+
+function UserFooter({ user, dark, onToggleTheme, onSignOut, onNavigate }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  usePopupClose(open, setOpen, ref);
   const name = user?.full_name || "Workspace member";
   return (
     <div className="snav-me" ref={ref}>
@@ -195,10 +235,12 @@ function UserFooter({ user, dark, onToggleTheme, onSignOut, onSettings }) {
       </button>
       {open ? (
         <div className="snav-me-menu" role="menu">
-          <button type="button" role="menuitem" onClick={() => { setOpen(false); onSettings?.(); }}>
-            <Settings2 size={14} strokeWidth={1.75} />
-            Settings
-          </button>
+          <AccountMenuItems
+            onPick={(id) => {
+              setOpen(false);
+              onNavigate?.(id);
+            }}
+          />
           <button type="button" role="menuitem" onClick={() => { setOpen(false); onToggleTheme?.(); }}>
             {dark ? <Sun size={14} strokeWidth={1.75} /> : <Moon size={14} strokeWidth={1.75} />}
             {dark ? "Light theme" : "Dark theme"}
@@ -257,9 +299,59 @@ export function AppSidebar(props) {
         dark={props.dark}
         onToggleTheme={props.onToggleTheme}
         onSignOut={props.onSignOut}
-        onSettings={() => props.onNavigate?.("settings")}
+        onNavigate={props.onNavigate}
       />
     </aside>
+  );
+}
+
+/** Top-right avatar: a small menu with Settings, Manage channels and Sign out. */
+function TopAccountMenu({ user, onNavigate, onSignOut, mobile = false }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  usePopupClose(open, setOpen, ref);
+  const name = user?.full_name || "Your account";
+  return (
+    <div className={`snav-acct${mobile ? " is-mobile" : ""}`} ref={ref}>
+      <button
+        type="button"
+        className="snav-account"
+        aria-label="Account menu"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={name}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Avatar name={user?.full_name || "W"} size={28} color={mobile ? undefined : "#CBD5E1"} />
+      </button>
+      {open ? (
+        <div className="snav-acct-menu" role="menu">
+          <div className="snav-acct-head">
+            <b>{name}</b>
+            {user?.email ? <span>{user.email}</span> : null}
+          </div>
+          <AccountMenuItems
+            onPick={(id) => {
+              setOpen(false);
+              onNavigate?.(id);
+            }}
+          />
+          {onSignOut ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onSignOut();
+              }}
+            >
+              <LogOut size={14} strokeWidth={1.75} />
+              Sign out
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -276,6 +368,8 @@ export function AppTopbar({
   accounts = [],
   onOpenPost,
   onOpenAccount,
+  onNavigate,
+  onSignOut,
 }) {
   return (
     <header className="topbar snav-top">
@@ -303,26 +397,13 @@ export function AppTopbar({
           <Plus size={16} strokeWidth={2} />
           New post
         </button>
-        <a
-          href="#settings"
-          className="snav-account"
-          aria-label="Your account"
-          title={user?.full_name || "Your account"}
-          onClick={(event) => {
-            event.preventDefault();
-            onAccount();
-          }}
-        >
-          <Avatar name={user?.full_name || "W"} size={28} color="#CBD5E1" />
-        </a>
+        <TopAccountMenu user={user} onNavigate={onNavigate ?? (() => onAccount?.())} onSignOut={onSignOut} />
       </div>
       <div className="snav-mob">
         <button type="button" className="snav-icon" aria-label="Notifications" onClick={onNotifications}>
           <Bell size={20} strokeWidth={2} />
         </button>
-        <button type="button" className="snav-icon" aria-label="Account" onClick={onAccount}>
-          <Avatar name={user?.full_name || "W"} size={28} />
-        </button>
+        <TopAccountMenu user={user} onNavigate={onNavigate ?? (() => onAccount?.())} onSignOut={onSignOut} mobile />
       </div>
     </header>
   );
@@ -355,7 +436,7 @@ export function AppMenu({ open, onClose, ...props }) {
           dark={props.dark}
           onToggleTheme={props.onToggleTheme}
           onSignOut={props.onSignOut}
-          onSettings={() => props.onNavigate?.("settings")}
+          onNavigate={props.onNavigate}
         />
       </aside>
     </>

@@ -1,4 +1,4 @@
-/* Blue-slate shell: sidebar follows the theme (light / dark), 56px top bar, phone drawer. */
+/* Blue-slate shell: sidebar follows the theme (light / dark), 64px top bar (56px on phones), phone drawer. */
 
 .scd .snav-side {
   background: var(--side);
@@ -17,7 +17,7 @@
 .snav-logo { display: flex; align-items: center; gap: 8px; padding: 0 8px; margin-bottom: 32px; }
 .snav-brand {
   flex: none; display: flex; align-items: center; box-sizing: border-box;
-  height: var(--topbar-h, 56px); padding: 0 12px 0 16px; margin-bottom: 8px;
+  height: var(--topbar-h, 64px); padding: 0 12px 0 16px; margin-bottom: 8px;
   border-bottom: 1px solid var(--side-line);
 }
 .snav-brand .snav-logo { margin: 0; padding: 0; height: 100%; align-items: center; }
@@ -58,13 +58,13 @@ html.sb-collapsed { --sidebar-w: 64px; }
 /* Compact enough to fit without scrolling at laptop heights (down to ~600px); overflow stays as a
    safety net for very short windows, with the scrollbar only shown on hover. */
 /* Row height and group spacing scale with the window height: 38px rows and 20px above group titles
-   when there is room (about 760px+ tall), easing down to 32px / 8px so it still fits on a 768px
+   when there is room (about 760px+ tall), easing down to ~32px / 6px so it still fits on a 768px
    screen (~657px viewport) without scrolling. The rail has its own numbers. */
 .snav-side {
-  --sn-gap: clamp(8px, calc((100vh - 640px) / 5), 20px);
-  --sn-row: clamp(32px, calc((100vh - 314px - 3 * var(--sn-gap)) / 10), 38px);
+  --sn-gap: clamp(6px, calc((100vh - 650px) / 5), 20px);
+  --sn-row: clamp(31px, calc((100vh - 322px - 3 * var(--sn-gap)) / 10), 38px);
   --sn-rail-gap: clamp(6px, calc((100vh - 620px) / 6), 12px);
-  --sn-rail-row: clamp(32px, calc((100vh - 296px - 6 * var(--sn-rail-gap)) / 10), 38px);
+  --sn-rail-row: clamp(31px, calc((100vh - 304px - 6 * var(--sn-rail-gap)) / 10), 38px);
 }
 .snav-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 8px; scrollbar-width: none; }
 .snav-scroll::-webkit-scrollbar { width: 0; }

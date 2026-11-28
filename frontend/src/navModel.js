@@ -59,7 +59,7 @@ export function unreadAfterMarkAllRead() {
 
 /** Desktop items are 32px. The phone and tablet drawer uses 40px. */
 export function navItemHeight(tier) {
-  return tier === "desktop" ? 30 : 40;
+  return tier === "desktop" ? 36 : 40;
 }
 
 const NETWORK_NAMES = {
@@ -157,5 +157,5 @@ export function writeSidebarCollapsed(storage, collapsed) {
 
 /** How many channel circles fit before "+N" in the sidebar: fewer on the narrow rail. */
 export function channelRowLimit(collapsed) {
-  return collapsed ? 2 : CHANNEL_ROW_LIMIT;
+  return collapsed ? 1 : CHANNEL_ROW_LIMIT;
 }

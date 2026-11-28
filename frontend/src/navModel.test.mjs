@@ -48,7 +48,7 @@ test("badges hide at zero, inbox is the strong text-colour badge, and 99+ caps",
   assert.deepEqual(navBadge("approvals", { approvals: 3 }), { text: "3", strong: false });
   assert.deepEqual(navBadge("inbox", { inbox: 12 }), { text: "12", strong: true });
   assert.deepEqual(navBadge("inbox", { inbox: 120 }), { text: "99+", strong: true });
-  assert.equal(navItemHeight("desktop"), 30);
+  assert.equal(navItemHeight("desktop"), 36);
   assert.equal(navItemHeight("phone"), 40);
   assert.equal(navItemHeight("tablet"), 40);
 });
@@ -157,6 +157,6 @@ test("sidebar collapsed state is remembered and survives broken storage", () => 
   assert.equal(readSidebarCollapsed(broken), false);
   assert.doesNotThrow(() => writeSidebarCollapsed(broken, true));
   assert.equal(readSidebarCollapsed(null), false);
-  assert.equal(channelRowLimit(true), 2);
+  assert.equal(channelRowLimit(true), 1);
   assert.equal(channelRowLimit(false), CHANNEL_ROW_LIMIT);
 });

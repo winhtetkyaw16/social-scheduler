@@ -722,3 +722,89 @@ html.dark .scd .ch-table tr.is-error td, .scd.dark .ch-table tr.is-error td { ba
 .scd .tst-x:focus-visible { outline: 2px solid #2563EB; outline-offset: 1px; }
 @keyframes tst-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .scd .tst { animation: none; } }
+/* fix16: Calendar day dialog (replaces the "+N more" day popover) */
+.scd.dd-layer { z-index: 190; }
+.scd .dd-wrap { position: fixed; inset: 0; z-index: 190; display: grid; place-items: center; padding: 20px 16px; background: rgba(15, 23, 42, .45); overscroll-behavior: contain; }
+.scd.dark .dd-wrap, html.dark .scd .dd-wrap { background: rgba(0, 0, 0, .62); }
+.scd .dd-dialog {
+  --dd-surface: #fff; --dd-surface-2: #F8FAFC; --dd-surface-3: #F1F5F9; --dd-border: #E2E8F0; --dd-border-strong: #CBD5E1;
+  --dd-text: #0F172A; --dd-text-2: #475569; --dd-text-3: #64748B;
+  --dd-pri-soft: #EFF6FF; --dd-pri-soft-text: #1D4ED8;
+  --dd-ok: #15803D; --dd-ok-soft: #F0FDF4; --dd-ok-border: #BBF7D0;
+  --dd-err: #B91C1C; --dd-err-soft: #FEF2F2; --dd-err-border: #FECACA;
+  --dd-thumb: #94A3B8;
+  width: 800px; max-width: calc(100vw - 32px); max-height: min(716px, calc(100vh - 40px));
+  background: var(--dd-surface); color: var(--dd-text); border: 1px solid var(--dd-border); border-radius: 8px;
+  box-shadow: 0 24px 56px rgba(15, 23, 42, .22); display: flex; flex-direction: column; overflow: hidden;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px; line-height: 1.45;
+}
+.scd.dark .dd-dialog, html.dark .scd .dd-dialog {
+  --dd-surface: #0F172A; --dd-surface-2: #131C31; --dd-surface-3: #1E293B; --dd-border: #1E293B; --dd-border-strong: #334155;
+  --dd-text: #F1F5F9; --dd-text-2: #CBD5E1; --dd-text-3: #94A3B8;
+  --dd-pri-soft: rgba(37, 99, 235, .22); --dd-pri-soft-text: #BFDBFE;
+  --dd-ok: #86EFAC; --dd-ok-soft: rgba(34, 197, 94, .12); --dd-ok-border: rgba(74, 222, 128, .26);
+  --dd-err: #FCA5A5; --dd-err-soft: rgba(239, 68, 68, .12); --dd-err-border: rgba(248, 113, 113, .28);
+  --dd-thumb: #475569;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, .5);
+}
+.scd .dd-head { flex: none; padding: 16px 20px 12px; border-bottom: 1px solid var(--dd-border); }
+.scd .dd-head-row { display: flex; align-items: flex-start; gap: 12px; }
+.scd .dd-kicker { font-size: 12px; font-weight: 600; color: var(--dd-text-3); margin-bottom: 2px; }
+.scd .dd-title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.025em; line-height: 1.2; color: var(--dd-text); }
+.scd .dd-sum { margin-top: 4px; font-size: 13px; color: var(--dd-text-2); }
+.scd .dd-sum b { font-weight: 600; color: var(--dd-text); }
+.scd .dd-x { margin-left: auto; width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: var(--dd-text-3); display: grid; place-items: center; flex: none; cursor: pointer; }
+.scd .dd-x:hover { background: var(--dd-surface-3); color: var(--dd-text); }
+.scd .dd-x:focus-visible, .scd .dd-chip:focus-visible, .scd .dd-act:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
+.scd .dd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.scd .dd-chip { height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--dd-border); background: var(--dd-surface); color: var(--dd-text-2); font-size: 12px; font-weight: 550; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.scd .dd-chip:hover { border-color: var(--dd-border-strong); color: var(--dd-text); }
+.scd .dd-chip .dd-count { color: var(--dd-text-3); font-weight: 600; }
+.scd .dd-chip.is-on { background: var(--dd-pri-soft); border-color: transparent; color: var(--dd-pri-soft-text); }
+.scd .dd-chip.is-on .dd-count { color: inherit; }
+.scd .dd-chip .cht { flex: none; }
+.scd .dd-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 20px 16px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--dd-thumb) transparent; }
+.scd .dd-body::-webkit-scrollbar { width: 8px; }
+.scd .dd-body::-webkit-scrollbar-track { background: transparent; }
+.scd .dd-body::-webkit-scrollbar-thumb { background: var(--dd-thumb); border-radius: 8px; border: 2px solid var(--dd-surface); }
+.scd .dd-group { margin-bottom: 14px; }
+.scd .dd-group:last-child { margin-bottom: 8px; }
+.scd .dd-time { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 12px; font-weight: 650; color: var(--dd-text-2); letter-spacing: .01em; }
+.scd .dd-time::after { content: ""; flex: 1; height: 1px; background: var(--dd-border); }
+.scd .dd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.scd .dd-card { position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--dd-border); border-radius: 8px; background: var(--dd-surface); min-height: 80px; cursor: pointer; min-width: 0; }
+.scd .dd-card:hover, .scd .dd-card:focus-within { background: var(--dd-surface-2); border-color: var(--dd-border-strong); }
+.scd .dd-card .idv { flex: none; margin-top: 1px; }
+.scd .dd-card .idv-b { box-shadow: 0 0 0 2px var(--dd-surface); }
+.scd .dd-card:hover .idv-b, .scd .dd-card:focus-within .idv-b { box-shadow: 0 0 0 2px var(--dd-surface-2); }
+.scd .dd-mid { flex: 1; min-width: 0; }
+.scd .dd-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.scd .dd-who { min-width: 0; display: flex; flex-direction: column; }
+.scd .dd-name { font-size: 13px; font-weight: 650; color: var(--dd-text); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scd .dd-net { font-size: 11px; color: var(--dd-text-3); margin-top: 1px; }
+.scd .dd-pill { flex: none; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; white-space: nowrap; border: 1px solid transparent; }
+.scd .dd-pill-published { background: var(--dd-ok-soft); color: var(--dd-ok); border-color: var(--dd-ok-border); }
+.scd .dd-pill-scheduled { background: var(--dd-pri-soft); color: var(--dd-pri-soft-text); }
+.scd .dd-pill-failed { background: var(--dd-err-soft); color: var(--dd-err); border-color: var(--dd-err-border); }
+.scd .dd-cap { margin: 5px 0 0; font-size: 13px; color: var(--dd-text-2); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.scd .dd-acts { display: none; gap: 6px; margin-top: 8px; }
+.scd .dd-card:hover .dd-acts, .scd .dd-card:focus-within .dd-acts { display: flex; }
+.scd .dd-act { height: 26px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--dd-border); background: var(--dd-surface); color: var(--dd-text); font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 1px 2px rgba(15, 23, 42, .06); }
+.scd .dd-act:hover { border-color: var(--dd-border-strong); }
+.scd .dd-thumb { position: relative; width: 56px; height: 56px; flex: none; border-radius: 6px; overflow: hidden; background: var(--dd-surface-3); margin-top: 2px; }
+.scd .dd-thumb img, .scd .dd-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scd .dd-play { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(15, 23, 42, .28); }
+.scd .dd-play > span { width: 22px; height: 22px; border-radius: 50%; background: rgba(255, 255, 255, .92); display: grid; place-items: center; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
+.scd .dd-play svg { width: 10px; height: 10px; margin-left: 1px; fill: #0F172A; }
+.scd .dd-empty { margin: 24px 0; text-align: center; color: var(--dd-text-3); font-size: 13px; }
+.scd .dd-foot { flex: none; padding: 12px 20px; border-top: 1px solid var(--dd-border); background: var(--dd-surface); display: flex; align-items: center; justify-content: flex-end; gap: 10px; color: var(--dd-text-3); font-size: 13px; }
+.scd .dd-foot.is-past { justify-content: flex-start; }
+.scd .dd-foot .dd-new { height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border: 0; border-radius: 8px; background: #2563EB; color: #fff; font-size: 13px; font-weight: 600; box-shadow: none; cursor: pointer; }
+.scd .dd-foot .dd-new:hover { background: #1D4ED8; }
+.scd .dd-foot .dd-new:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
+@media (max-width: 720px) {
+  .scd .dd-grid { grid-template-columns: 1fr; }
+  .scd .dd-wrap { padding: 12px 8px; }
+  .scd .dd-dialog { max-width: calc(100vw - 16px); max-height: calc(100vh - 24px); }
+  .scd .dd-foot .dd-new { width: 100%; justify-content: center; }
+}

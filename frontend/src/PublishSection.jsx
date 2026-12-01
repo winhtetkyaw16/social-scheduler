@@ -60,6 +60,7 @@ import { menuPlacement } from "./menuPlacement.js";
 import { modalLayerClass } from "./modalLayer.js";
 import ChannelFilter from "./bs/ChannelFilter.jsx";
 import { ConfirmDialog, ConfirmPreview } from "./bs/ConfirmDialog.jsx";
+import DayDialog from "./bs/DayDialog.jsx";
 import { toastStore } from "./bs/toastModel.js";
 import { CONFIRM_COPY } from "./bs/confirmCopy.js";
 import { DateTimeFields, TimePicker } from "./bs/Pickers.jsx";
@@ -426,6 +427,7 @@ function MonthCalendar({
   onEditPost,
   onDuplicatePost,
   onDeletePost,
+  onOpenDetails,
   ownHead = false,
 }) {
   const safePosts = Array.isArray(posts) ? posts.filter(Boolean) : [];
@@ -897,22 +899,28 @@ function MonthCalendar({
       </div>
       {dayDetail?.date instanceof Date && (
         <RenderErrorBoundary scope="Day schedule" compact>
-          <DayPopover
+          <DayDialog
             date={dayDetail.date}
-            anchor={dayDetail.anchor}
-            posts={(grouped.get(dayDetail.key) || [])
-              .slice()
-              .sort(
-                (a, b) => new Date(postPlacementAt(a) || 0) - new Date(postPlacementAt(b) || 0),
-              )}
+            posts={grouped.get(dayDetail.key) || []}
             accounts={accounts}
-            request={request}
-            onRefresh={onRefresh}
             onClose={closeDay}
-            onNewPost={openComposerForDay}
-            onEdit={onEditPost}
-            onDuplicate={onDuplicatePost}
-            onDelete={onDeletePost}
+            onNewPost={(d) => {
+              closeDay();
+              openComposerForDay(d);
+            }}
+            onOpen={(p) => {
+              closeDay();
+              if (onOpenDetails) onOpenDetails(p);
+              else onSelectPost?.(p, null);
+            }}
+            onEdit={
+              onEditPost
+                ? (p) => {
+                    closeDay();
+                    onEditPost(p);
+                  }
+                : null
+            }
           />
         </RenderErrorBoundary>
       )}
@@ -2854,6 +2862,7 @@ export default function PublishSection({
             accounts={safeAccounts}
             onCreatePost={onCreatePost}
             onSelectPost={openPost}
+            onOpenDetails={onOpenDetails}
             request={request}
             onRefresh={onRefresh}
             onList={() => onNavigate?.("posts")}
@@ -4174,479 +4183,6 @@ function PostEditModal({ post, accounts, request, onRefresh, onClose, onNavigate
           }}
         />
       )}
-    </div>,
-    document.body,
-  );
-}
-
-const DAY_W = 340;
-const DOT = {
-  scheduled: "#64748B",
-  published: "#5B8A72",
-  failed: "#B4646A",
-  pending: "#A88A55",
-  draft: "#94A3B8",
-};
-function dayDotKey(post) {
-  const s = post?.status;
-  if (s === "published") return post.provider_post_id ? "published" : "pending";
-  if (s === "failed" || s === "scheduled" || s === "draft") return s;
-  if (["queued", "publishing", "pending", "changes_requested"].includes(s)) return "pending";
-  return "draft";
-}
-function dayTime(post) {
-  const placedAt = postPlacementAt(post);
-  if (!placedAt) return "";
-  try {
-    return new Date(placedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  } catch {
-    return "";
-  }
-}
-
-/** "+N more" day popover: list of the day's posts; a row swaps to that post's details in place (bottom sheet on mobile). */
-function DayPopover({
-  date,
-  posts,
-  anchor,
-  accounts,
-  request,
-  onRefresh,
-  onClose,
-  onNewPost,
-  onEdit,
-  onDuplicate,
-  onDelete,
-}) {
-  const mobile = useIsMobile();
-  const [overrides, setOverrides] = useState({});
-  const [selectedId, setSelectedId] = useState(null);
-  const [retrying, setRetrying] = useState(false);
-  const [error, setError] = useState("");
-  const [pos, setPos] = useState(null);
-  const [dragY, setDragY] = useState(0);
-  const popRef = React.useRef(null);
-  const listRef = React.useRef(null);
-  const scrollRef = React.useRef(0);
-  const lastRowRef = React.useRef(null);
-  const dragStart = React.useRef(null);
-  const items = posts.map((p) => (overrides[p.id] ? { ...p, ...overrides[p.id] } : p));
-  const selected =
-    selectedId != null ? items.find((p) => String(p.id) === String(selectedId)) : null;
-  const dateLabel = date.toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
-  const countLabel = `${items.length} post${items.length === 1 ? "" : "s"}`;
-  const failedPosts = items.filter((p) => p.status === "failed");
-  const counts = {};
-  items.forEach((p) => {
-    const dayKey = dayDotKey(p);
-    counts[dayKey] = (counts[dayKey] || 0) + 1;
-  });
-  const summary = ["published", "scheduled", "pending", "draft", "failed"]
-    .filter((k) => counts[k])
-    .map((k) => `${counts[k]} ${k}`)
-    .join(" · ");
-
-  // Outline the "+N more" trigger while open; return focus on close.
-  useEffect(() => {
-    if (!anchor) return undefined;
-    const savedOutline = anchor.style.outline;
-    const off = anchor.style.outlineOffset;
-    anchor.style.outline = "2px solid var(--text)";
-    anchor.style.outlineOffset = "1px";
-    return () => {
-      anchor.style.outline = savedOutline;
-      anchor.style.outlineOffset = off;
-      try {
-        anchor.focus({ preventScroll: true });
-      } catch {
-        /* detached */
-      }
-    };
-  }, [anchor]);
-
-  React.useLayoutEffect(() => {
-    if (mobile) {
-      setPos(null);
-      return undefined;
-    }
-    function place() {
-      const el = popRef.current;
-      if (!el) return;
-      const elementHeight = el.offsetHeight;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      if (!anchor || !anchor.isConnected) {
-        setPos({
-          left: Math.max(8, (vw - DAY_W) / 2),
-          top: Math.max(8, (vh - elementHeight) / 2),
-          side: "none",
-        });
-        return;
-      }
-      const cell = anchor.closest?.(".cell") || anchor;
-      const rect = cell.getBoundingClientRect();
-      const a = anchor.getBoundingClientRect();
-      let side =
-        rect.left - POPOVER_GAP - DAY_W >= 8
-          ? "left"
-          : rect.right + POPOVER_GAP + DAY_W <= vw - 8
-            ? "right"
-            : "below";
-      let left;
-      let top;
-      let arrow;
-      if (side === "below") {
-        left = Math.min(Math.max(8, a.left + a.width / 2 - DAY_W / 2), vw - DAY_W - 8);
-        top = a.bottom + POPOVER_GAP;
-        if (top + elementHeight > vh - 8) {
-          side = "above";
-          top = Math.max(8, a.top - POPOVER_GAP - elementHeight);
-        }
-        arrow = Math.min(Math.max(16, a.left + a.width / 2 - left), DAY_W - 16);
-      } else {
-        left = side === "right" ? rect.right + POPOVER_GAP : rect.left - POPOVER_GAP - DAY_W;
-        top = a.top + a.height / 2 - elementHeight + 40;
-        if (top + elementHeight > vh - 8) top = Math.max(8, vh - 8 - elementHeight);
-        if (top < 8) top = 8;
-        arrow = Math.min(Math.max(14, a.top + a.height / 2 - top), elementHeight - 14);
-      }
-      setPos({ left, top, side, arrow });
-    }
-    place();
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    return () => {
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
-    };
-  }, [anchor, mobile, selectedId, items.length, error]);
-
-  // Restore list scroll + row focus when coming back from details; focus first row on open.
-  React.useLayoutEffect(() => {
-    if (selectedId != null) return;
-    if (listRef.current) listRef.current.scrollTop = scrollRef.current;
-    const timer = setTimeout(() => {
-      const row =
-        lastRowRef.current != null
-          ? listRef.current?.querySelector(`[data-row-id="${lastRowRef.current}"]`)
-          : null;
-      (row || popRef.current?.querySelector(".pp-x") || popRef.current)?.focus?.({
-        preventScroll: true,
-      });
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [selectedId]);
-
-  useEffect(() => {
-    function onKey(e) {
-      if (e.key !== "Escape" || retrying) return;
-      // Inner post details handle Esc for their own "…" menu / delete confirm.
-      if (popRef.current?.querySelector(".pp-menu, .pp-confirm")) return;
-      e.stopPropagation();
-      onClose();
-    }
-    function onDown(e) {
-      if (mobile || retrying || !popRef.current || popRef.current.contains(e.target)) return;
-      if (anchor && anchor.contains(e.target)) return;
-      onClose();
-    }
-    window.addEventListener("keydown", onKey, true);
-    document.addEventListener("mousedown", onDown, true);
-    return () => {
-      window.removeEventListener("keydown", onKey, true);
-      document.removeEventListener("mousedown", onDown, true);
-    };
-  }, [onClose, anchor, mobile, retrying]);
-
-  function openRow(post) {
-    scrollRef.current = listRef.current?.scrollTop || 0;
-    lastRowRef.current = String(post.id);
-    setSelectedId(post.id);
-  }
-  function rowKey(e, post) {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      openRow(post);
-      return;
-    }
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    e.preventDefault();
-    const rows = [...(listRef.current?.querySelectorAll(".dp-row") || [])];
-    const i = rows.indexOf(e.currentTarget);
-    rows[Math.min(rows.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
-  }
-  async function retryAll() {
-    setRetrying(true);
-    setError("");
-    let failures = 0;
-    for (const p of failedPosts) {
-      try {
-        const updated = await request(`/posts/${p.id}/retry`, { method: "POST" });
-        setOverrides((o) => ({
-          ...o,
-          [p.id]: updated && typeof updated === "object" ? updated : { status: "queued" },
-        }));
-      } catch {
-        failures += 1;
-      }
-    }
-    if (failures) setError(`${failures} post${failures === 1 ? "" : "s"} could not be retried.`);
-    setRetrying(false);
-    await onRefresh?.();
-  }
-
-  const head = (
-    <div className="dp-head">
-      <b id="dp-title">{dateLabel}</b>
-      <span className="dp-count">{countLabel}</span>
-      <button type="button" className="pp-x" aria-label="Close" onClick={onClose}>
-        ×
-      </button>
-    </div>
-  );
-  let prevTime = null;
-  const list = (
-    <>
-      {head}
-      <div className="dp-sum">
-        <span>{summary || "No posts"}</span>
-        {failedPosts.length > 0 && (
-          <button
-            type="button"
-            className="pp-link dp-retry"
-            disabled={retrying}
-            onClick={() => void retryAll()}
-          >
-            {retrying ? "Retrying…" : "Retry all failed"}
-          </button>
-        )}
-      </div>
-      {error && (
-        <div className="dp-err" role="alert" title={error}>
-          {error}
-        </div>
-      )}
-      <div className="dp-list" ref={listRef} role="list" aria-labelledby="dp-title">
-        {items.map((post) => {
-          const account = (accounts || []).find((a) => a.id === post.connected_account_id);
-          const timeLabel = dayTime(post);
-          const showT = timeLabel !== prevTime;
-          prevTime = timeLabel;
-          const key = dayDotKey(post);
-          return (
-            <div
-              key={post.id}
-              data-row-id={String(post.id)}
-              role="listitem"
-              tabIndex={0}
-              className="dp-row"
-              onClick={() => openRow(post)}
-              onKeyDown={(e) => rowKey(e, post)}
-              aria-label={`${timeLabel} ${account?.account_name || ""} ${post.status}`}
-            >
-              <span className="dp-t">{showT ? timeLabel : ""}</span>
-              <Ch platform={account?.platform || post.preview_platform} />
-              <div className="dp-main">
-                <div className="dp-l1">
-                  <b
-                    title={
-                      account ? `${accountDisplayName(account)} ${accountHandle(account)}` : ""
-                    }
-                  >
-                    {account ? accountDisplayName(account) : "Account"}
-                    {account && needsHandle(account, accounts) ? (
-                      <span className="subtle" style={{ fontWeight: 400 }}>
-                        {" "}
-                        {accountHandle(account)}
-                      </span>
-                    ) : null}
-                  </b>
-                  <span className="dp-cap">{post.content || postTitle(post)}</span>
-                </div>
-                {post.status === "failed" && (
-                  <div className="dp-err">{failedBannerText(post, account)}</div>
-                )}
-              </div>
-              <span
-                className="dp-dot"
-                style={{ background: DOT[key] }}
-                title={key}
-                aria-hidden="true"
-              />
-            </div>
-          );
-        })}
-      </div>
-      <div className="dp-foot">
-        <button
-          type="button"
-          className="btn btn-primary dp-new"
-          onClick={() => {
-            onClose();
-            onNewPost?.(date);
-          }}
-        >
-          <Plus size={15} />
-          New post on this day
-        </button>
-      </div>
-    </>
-  );
-  const detail = selected && (
-    <>
-      <button
-        type="button"
-        className="dp-back"
-        onClick={() => setSelectedId(null)}
-        aria-label="Back to day list"
-      >
-        <ArrowLeft size={14} />
-        {dateLabel} · {countLabel}
-      </button>
-      <RenderErrorBoundary scope="Post details" compact>
-        <PostPopover
-          inline
-          post={selected}
-          anchor={null}
-          accounts={accounts}
-          request={request}
-          onRefresh={async () => {
-            await onRefresh?.();
-          }}
-          onClose={() => setSelectedId(null)}
-          onEdit={(p) => {
-            onClose();
-            onEdit?.(p);
-          }}
-          onDuplicate={(p, acc) => {
-            onClose();
-            onDuplicate?.(p, acc);
-          }}
-          onDelete={(p) => {
-            onClose();
-            onDelete?.(p);
-          }}
-        />
-      </RenderErrorBoundary>
-    </>
-  );
-  const content = selected ? detail : list;
-
-  if (mobile) {
-    const start = (e) => {
-      dragStart.current = e.touches?.[0]?.clientY ?? null;
-    };
-    const move = (e) => {
-      if (dragStart.current == null) return;
-      setDragY(Math.max(0, (e.touches?.[0]?.clientY ?? 0) - dragStart.current));
-    };
-    const end = () => {
-      if (dragY > 80 && !retrying) onClose();
-      else setDragY(0);
-      dragStart.current = null;
-    };
-    return createPortal(
-      <div className="scd sc-pop-layer" style={{ position: "fixed", inset: 0, zIndex: 70 }}>
-        <div
-          style={{ position: "absolute", inset: 0, background: "rgba(15,23,42,.45)" }}
-          onClick={() => !retrying && onClose()}
-        />
-        <div
-          ref={popRef}
-          tabIndex={-1}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="dp-title"
-          className="pop sheet dpop"
-          style={{
-            position: "fixed",
-            transform: `translateY(${dragY}px)`,
-            transition: dragStart.current == null ? "transform .2s" : "none",
-          }}
-        >
-          <div
-            className="dp-grab"
-            onTouchStart={start}
-            onTouchMove={move}
-            onTouchEnd={end}
-            aria-hidden="true"
-          />
-          {content}
-        </div>
-      </div>,
-      document.body,
-    );
-  }
-  const arrowStyle =
-    pos && pos.side !== "none"
-      ? pos.side === "right"
-        ? {
-            left: -6,
-            top: pos.arrow - 5,
-            borderLeft: "1px solid var(--border)",
-            borderBottom: "1px solid var(--border)",
-          }
-        : pos.side === "left"
-          ? {
-              right: -6,
-              top: pos.arrow - 5,
-              borderRight: "1px solid var(--border)",
-              borderTop: "1px solid var(--border)",
-            }
-          : pos.side === "below"
-            ? {
-                top: -6,
-                left: pos.arrow - 5,
-                borderLeft: "1px solid var(--border)",
-                borderTop: "1px solid var(--border)",
-              }
-            : {
-                bottom: -6,
-                left: pos.arrow - 5,
-                borderRight: "1px solid var(--border)",
-                borderBottom: "1px solid var(--border)",
-              }
-      : null;
-  return createPortal(
-    <div
-      className="scd sc-pop-layer"
-      style={{ position: "fixed", inset: 0, zIndex: 70, pointerEvents: "none" }}
-    >
-      <div
-        ref={popRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="false"
-        aria-labelledby="dp-title"
-        className="pop dpop"
-        style={{
-          position: "fixed",
-          width: DAY_W,
-          left: pos?.left ?? -9999,
-          top: pos?.top ?? 0,
-          pointerEvents: "auto",
-          visibility: pos ? "visible" : "hidden",
-        }}
-      >
-        {arrowStyle && (
-          <span
-            aria-hidden="true"
-            style={{
-              position: "absolute",
-              width: 10,
-              height: 10,
-              background: "var(--surface)",
-              transform: "rotate(45deg)",
-              ...arrowStyle,
-            }}
-          />
-        )}
-        {content}
-      </div>
     </div>,
     document.body,
   );

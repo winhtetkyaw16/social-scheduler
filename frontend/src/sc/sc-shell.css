@@ -129,36 +129,9 @@ html.dark .scd .pop .pp-confirm .btn-danger,[data-theme=dark] .scd .pop .pp-conf
 .scd .cal .chip.failed,.scd .week .ev.failed{background:var(--surface-2)}
 .scd .cal .chip.sel{outline-color:var(--text)}
 
-/* Calendar DAY popover - monochrome (screens/calendar-day-popover-mono.html) */
-.scd .pop.dpop{width:340px;gap:8px}
-.scd .dpop .dp-head{display:flex;align-items:center;gap:8px}
-.scd .dpop .dp-head b{font-size:14px;font-weight:600}
-.scd .dpop .dp-count{flex:1;font-size:12px;color:var(--text-3)}
-.scd .dpop .dp-sum{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--text-2);padding-bottom:8px;border-bottom:1px solid var(--border)}
-.scd .dpop .dp-retry{background:none;border:0;padding:0;font-size:12px}
-.scd .dpop .dp-list{max-height:320px;overflow-y:auto;margin:0 -6px;display:flex;flex-direction:column;overscroll-behavior:contain}
-.scd .dpop .dp-row{display:flex;align-items:flex-start;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer}
-.scd .dpop .dp-row:hover,.scd .dpop .dp-row:focus,.scd .dpop .dp-row:focus-visible{background:var(--surface-2);outline:none}
-.scd .dpop .dp-t{width:62px;flex:none;white-space:nowrap;font-size:12px;color:var(--text-3);padding-top:2px;font-variant-numeric:tabular-nums}
-.scd .dpop .dp-row .ch{width:20px;height:20px;font-size:8px;margin-top:1px;flex:none}
-.scd .dpop .dp-main{flex:1;min-width:0}
-.scd .dpop .dp-l1{display:flex;gap:6px;font-size:13px;white-space:nowrap;overflow:hidden}
-.scd .dpop .dp-l1 b{font-weight:600;flex:none;max-width:110px;overflow:hidden;text-overflow:ellipsis}
-.scd .dpop .dp-cap{color:var(--text-2);overflow:hidden;text-overflow:ellipsis;min-width:0}
-.scd .dpop .dp-err{font-size:12px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
-.scd .dpop .dp-dot{width:7px;height:7px;border-radius:50%;flex:none;margin-top:6px}
-.scd .dpop .dp-foot{border-top:1px solid var(--border);padding-top:10px}
-.scd .dpop .dp-new{width:100%;justify-content:center}
-.scd .dpop .dp-back{display:flex;align-items:center;gap:6px;background:none;border:0;padding:0 0 4px;font-size:12px;color:var(--text-2);cursor:pointer;align-self:flex-start}
-.scd .dpop .dp-back:hover{color:var(--text)}
-.scd .dpop .dp-detail{display:flex;flex-direction:column;gap:10px}
-.scd .dpop .dp-detail .pp-x{display:none}
+/* Calendar "+N more" trigger (the day itself opens bs/DayDialog.jsx, fix16) */
 .scd .dp-more{color:var(--text-2);font-weight:600;padding:2px 6px;border-radius:6px;align-self:flex-start;cursor:pointer;background:none;border:0}
 .scd .dp-more:focus-visible{outline:2px solid var(--text);outline-offset:1px}
-.scd .pop.sheet.dpop{max-height:80vh;display:flex;flex-direction:column}
-.scd .pop.sheet.dpop::before{display:none}
-.scd .pop.sheet.dpop .dp-grab{width:36px;height:4px;border-radius:4px;background:var(--border-strong,var(--text-3));opacity:.5;align-self:center;flex:none;padding:6px 0;background-clip:content-box;box-sizing:content-box;touch-action:none}
-.scd .pop.sheet.dpop .dp-list{max-height:none;flex:1 1 auto;min-height:0}
 
 /* Home: Posts this week stacked bars - contained */
 .scd .chart-card{overflow:hidden}

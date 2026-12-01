@@ -1,13 +1,14 @@
 // Analytics (blue-slate screen 17). Numbers come from each published post's latest stored insight
 // snapshot. Followers aren't shared by the networks yet, so those parts say "Not available".
 import React, { useMemo, useState } from "react";
-import { ChevronDown, Download, Filter, Lightbulb } from "lucide-react";
+import { Download, Lightbulb } from "lucide-react";
 import { IdAvatar, accountDisplayName, accountHandle, ChannelTile } from "../sc/ui.jsx";
 import useInsights from "./useInsights.js";
 import { compact, dailySeries, insightTotals, percent } from "./accountStats.js";
 import { channelRows, reportCsv, shareByNetwork, topPosts } from "./analyticsModel.js";
 import { rangeWindow } from "./dashboardModel.js";
 import { NETWORK_LABEL, networkColor } from "./networks.js";
+import ChannelFilter from "./ChannelFilter.jsx";
 import { LineChart, SegBar } from "./charts.jsx";
 
 const DAY = 864e5;
@@ -89,18 +90,7 @@ export default function AnalyticsPage({ posts = [], accounts = [], client, onOpe
               </button>
             ))}
           </div>
-          <label className="db-filter">
-            <Filter size={14} strokeWidth={1.75} />
-            <select value={net} onChange={(e) => setNet(e.target.value)} aria-label="Filter by channel">
-              <option value="all">All channels</option>
-              {platforms.map((p) => (
-                <option key={p} value={p}>
-                  {NETWORK_LABEL[p] || p}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={14} strokeWidth={1.75} />
-          </label>
+          <ChannelFilter value={net} onChange={setNet} platforms={platforms} />
           <button type="button" className="btn btn-secondary" onClick={download} disabled={!shown.length}>
             <Download size={15} />
             Download report

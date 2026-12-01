@@ -131,6 +131,22 @@
 .scd .db-filter { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text-2); font-size: 14px; }
 .scd .db-filter select { appearance: none; border: 0; background: transparent; color: var(--text); font: inherit; padding: 0 2px; height: 30px; outline: none; cursor: pointer; }
 .scd .db-filter svg { color: var(--text-3); flex: none; }
+/* "All channels" dropdown (ChannelFilter): network logo in the button and on each row */
+.scd .cf-btn { cursor: pointer; color: var(--text); font-weight: 500; padding: 0 8px 0 8px; }
+.scd .cf-btn:hover { background: var(--surface-2); }
+.scd .cf-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.scd .cf-btn[aria-expanded="true"] { border-color: var(--text-3); }
+.scd .cf-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scd .cf-ico { width: 16px; height: 16px; flex: none; display: inline-grid; place-items: center; border-radius: 4px; }
+.scd .cf-ico .cht { display: block; }
+.scd .cf-ico svg { color: var(--text-2) !important; }
+.scd .cf-ico:has(> svg) { background: var(--surface-3, var(--surface-2)); box-shadow: inset 0 0 0 1px var(--border); }
+.scd .cf-menu { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-md); padding: 4px; z-index: 90; max-height: min(360px, calc(100vh - 16px)); overflow-y: auto; outline: none; font-family: Inter, system-ui, sans-serif; }
+.scd .cf-opt { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 6px; font-size: 14px; color: var(--text); cursor: pointer; user-select: none; }
+.scd .cf-opt .cf-label { flex: 1; }
+.scd .cf-opt.is-active { background: var(--surface-2); }
+.scd .cf-opt.is-on { font-weight: 500; }
+.scd .cf-check { color: var(--primary); flex: none; }
 .scd .db-spark { width: 80px; height: 28px; flex: none; }
 .scd .db-spark polyline { fill: none; stroke: var(--chart); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .scd .db-row > .card, .scd .db-row > .bs-col > .card, .scd .db-row3 > .card { overflow: hidden; }

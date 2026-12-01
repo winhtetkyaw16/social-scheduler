@@ -25,3 +25,8 @@ test("a very short window still keeps the menu on screen", () => {
   const p = menuPlacement(btn(500, 40), 160, 120, 1366, 150);
   assert.ok(p.top >= 8 && p.top + 120 <= 150 - 8 + 1);
 });
+
+test("left alignment starts at the button's left edge and still stays on screen", () => {
+  assert.equal(menuPlacement(btn(500, 200, 140, 32), 208, 200, 1366, 650, 4, 8, "left").left, 500);
+  assert.equal(menuPlacement(btn(1250, 200, 100, 32), 208, 200, 1366, 650, 4, 8, "left").left, 1366 - 208 - 8);
+});

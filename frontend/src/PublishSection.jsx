@@ -58,6 +58,7 @@ import {
 } from "./queueOrder.js";
 import { menuPlacement } from "./menuPlacement.js";
 import { modalLayerClass } from "./modalLayer.js";
+import ChannelFilter from "./bs/ChannelFilter.jsx";
 import { ChannelTile } from "./sc/ui.jsx";
 import { NETWORK_LABEL } from "./bs/networks.js";
 import { zoneName } from "./sc/PublishBar.jsx";
@@ -71,14 +72,12 @@ import {
   Bookmark,
   CalendarDays,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
   Globe,
   Copy,
   FileText,
-  Filter,
   Heart,
   Image,
   LayoutGrid,
@@ -658,22 +657,7 @@ function MonthCalendar({
     />
   );
   const channelSelect = (
-    <label className="db-filter">
-      <Filter size={14} strokeWidth={1.75} />
-      <select
-        value={platformFilter}
-        onChange={(e) => setPlatformFilter?.(e.target.value)}
-        aria-label="Filter by channel"
-      >
-        <option value="all">All channels</option>
-        {platformsInUse.map((p) => (
-          <option key={p} value={p}>
-            {NETWORK_LABEL[p] || meta(p).label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown size={14} strokeWidth={1.75} />
-    </label>
+    <ChannelFilter value={platformFilter} onChange={(v) => setPlatformFilter?.(v)} platforms={platformsInUse} />
   );
 
   return (
@@ -1784,18 +1768,7 @@ function ApprovalsView({ request, onRefresh, accounts = [] }) {
             aria-label="Search approvals"
           />
         </label>
-        <label className="db-filter">
-          <Filter size={14} strokeWidth={1.75} />
-          <select value={net} onChange={(e) => setNet(e.target.value)} aria-label="Filter by channel">
-            <option value="all">All channels</option>
-            {allNets.map((p) => (
-              <option key={p} value={p}>
-                {NETWORK_LABEL[p] || meta(p).label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown size={14} strokeWidth={1.75} />
-        </label>
+        <ChannelFilter value={net} onChange={setNet} platforms={allNets} />
       </PageHead>
       <div className="bs-seg" role="tablist" aria-label="Approval views" style={{ alignSelf: "flex-start" }}>
         {[

@@ -1,7 +1,7 @@
 // Dashboard (blue-slate screens 01-02). Every figure comes from posts, approvals, queue slots,
 // approval history and stored insight snapshots. Widgets without data say so instead of guessing.
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ArrowRight, Check, ChevronDown, Filter, Lightbulb, RotateCcw, X } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, Lightbulb, RotateCcw, X } from "lucide-react";
 import { IdAvatar, Avatar, ChannelTile, accountDisplayName, accountHandle, postTitle } from "../sc/ui.jsx";
 import { PostRowMenu, DeletePostModal, DeleteFailedToast, failedBannerText } from "../sc/PostActions.jsx";
 import { publishedDeleteController } from "../publishedDelete.js";
@@ -21,6 +21,7 @@ import {
 } from "./dashboardModel.js";
 import { NETWORK_LABEL, networkColor } from "./networks.js";
 import { LineChart, SegBar } from "./charts.jsx";
+import ChannelFilter from "./ChannelFilter.jsx";
 
 const DAY = 864e5;
 const METRICS = [
@@ -236,18 +237,7 @@ export default function Dashboard({
               </button>
             ))}
           </div>
-          <label className="db-filter">
-            <Filter size={14} strokeWidth={1.75} />
-            <select value={net} onChange={(e) => setNet(e.target.value)} aria-label="Filter by channel">
-              <option value="all">All channels</option>
-              {platforms.map((p) => (
-                <option key={p} value={p}>
-                  {NETWORK_LABEL[p] || p}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={14} strokeWidth={1.75} />
-          </label>
+          <ChannelFilter value={net} onChange={setNet} platforms={platforms} />
         </div>
       </div>
 

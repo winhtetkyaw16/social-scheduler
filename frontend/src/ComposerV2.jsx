@@ -42,6 +42,7 @@ import {
 } from "./accountCaptions.js";
 import EmojiPicker from "./EmojiPicker.jsx";
 import PublishBar, { ScheduleButton, useNextQueueSlot } from "./sc/PublishBar.jsx";
+import { mondayWeekday, postingTimesFor } from "./bs/pickerModel.js";
 import ChannelPicker from "./bs/ChannelPicker.jsx";
 import useInsights from "./bs/useInsights.js";
 import { bestTimes } from "./bs/dashboardModel.js";
@@ -399,6 +400,22 @@ export default function ComposerV2(props) {
     timeZone,
     enabled: publishMode === "queue",
   });
+  // "Your posting times" chips in the Time popover: saved queue slots for the picked weekday.
+  const [savedSlots, setSavedSlots] = useState([]);
+  useEffect(() => {
+    if (!request || publishMode !== "schedule") return undefined;
+    let alive = true;
+    Promise.resolve(request("/publish/queue-slots"))
+      .then((rows) => alive && setSavedSlots(Array.isArray(rows) ? rows : []))
+      .catch(() => alive && setSavedSlots([]));
+    return () => {
+      alive = false;
+    };
+  }, [request, publishMode]);
+  const postingTimes = useMemo(
+    () => postingTimesFor(savedSlots, mondayWeekday(date), selectedAccounts.map((a) => a.platform)),
+    [savedSlots, date, selectedAccounts],
+  );
   const published = useMemo(
     () =>
       (posts || [])
@@ -1293,6 +1310,7 @@ export default function ComposerV2(props) {
             onSetupQueue={onSetupQueue}
             queue={queueSlot}
             bestTime={bestTime}
+            postingTimes={postingTimes}
           />
         </form>
         <aside className="c2-pv">

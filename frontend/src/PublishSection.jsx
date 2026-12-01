@@ -61,6 +61,8 @@ import { modalLayerClass } from "./modalLayer.js";
 import ChannelFilter from "./bs/ChannelFilter.jsx";
 import { ConfirmDialog, ConfirmPreview, MiniToast } from "./bs/ConfirmDialog.jsx";
 import { CONFIRM_COPY } from "./bs/confirmCopy.js";
+import { DateTimeFields, TimePicker } from "./bs/Pickers.jsx";
+import { isoDate } from "./bs/pickerModel.js";
 import { ChannelTile } from "./sc/ui.jsx";
 import { NETWORK_LABEL } from "./bs/networks.js";
 import { zoneName } from "./sc/PublishBar.jsx";
@@ -1426,15 +1428,17 @@ function DraftsView({
                     <X size={14} />
                   </button>
                 </div>
-                <label className="mt-4 block text-xs font-bold text-slate-500">
-                  Date and time
-                  <input
-                    type="datetime-local"
-                    value={scheduleValue}
-                    onChange={(event) => setScheduleValue(event.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950"
-                  />
-                </label>
+                <div className="mt-4 block text-xs font-bold text-slate-500">
+                  <span id="sched-dt-label">Date and time</span>
+                  <div className="mt-1">
+                    <DateTimeFields
+                      value={scheduleValue}
+                      onChange={setScheduleValue}
+                      min={isoDate(new Date())}
+                      label="Date and time"
+                    />
+                  </div>
+                </div>
                 <p className="mt-2 text-xs text-slate-400">
                   Timezone: your browser local time ({tz})
                 </p>
@@ -2563,14 +2567,9 @@ function QueueView({
                     </table>
                   )}
                   <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <input
-                      type="time"
-                      value={draftTime}
-                      onChange={(event) => setDraftTime(event.target.value)}
-                      className="input"
-                      style={{ width: 128 }}
-                      aria-label="New slot time"
-                    />
+                    <div style={{ width: 140 }}>
+                      <TimePicker value={draftTime} onChange={setDraftTime} label="New slot time" className="pk-field" />
+                    </div>
                     <button type="button" className="btn btn-ghost" onClick={addSlotTime}>
                       <Plus size={16} />
                       Add slot
@@ -4077,16 +4076,16 @@ function PostEditModal({ post, accounts, request, onRefresh, onClose, onNavigate
               </div>
             )}
             <div className="col" style={{ gap: isFailed ? 14 : 12 }}>
-              <label className="col" style={{ gap: 6 }}>
+              <div className="col" style={{ gap: 6 }}>
                 <span className="sm" style={{ fontWeight: 600 }}>
                   Scheduled time
                 </span>
-                <input
-                  className="input"
-                  type="datetime-local"
+                <DateTimeFields
                   value={scheduledAt}
-                  onChange={(e) => {
-                    setScheduledAt(e.target.value);
+                  min={isoDate(new Date())}
+                  label="Scheduled time"
+                  onChange={(v) => {
+                    setScheduledAt(v);
                     setSlotHint(false);
                   }}
                 />
@@ -4101,7 +4100,7 @@ function PostEditModal({ post, accounts, request, onRefresh, onClose, onNavigate
                     Original time has passed · next available slot
                   </span>
                 )}
-              </label>
+              </div>
               <label className="col" style={{ gap: 6 }}>
                 <span className="row between sm" style={{ fontWeight: 600 }}>
                   Caption

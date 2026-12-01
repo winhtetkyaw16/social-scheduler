@@ -2,6 +2,7 @@
 // Schedule split button in the page header (Schedule / Post now / Add to queue / Send for approval).
 import React, { useEffect, useRef, useState } from "react";
 import { Clock3, ChevronDown, LoaderCircle, Zap, CalendarDays, Globe, Lightbulb, Send, ListPlus, CalendarClock } from "lucide-react";
+import { DatePicker, TimePicker, TimeZonePicker } from "../bs/Pickers.jsx";
 
 export const PUBLISH_MODES = [
   { id: "schedule", label: "Schedule", cta: "Schedule post" },
@@ -221,13 +222,6 @@ function timeText(value) {
   const d = value ? new Date(`2000-01-01T${value}`) : null;
   return d && !Number.isNaN(d.getTime()) ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "Pick a time";
 }
-function openPicker(e) {
-  try {
-    e.currentTarget.showPicker?.();
-  } catch {
-    /* some browsers only open the picker from their own control */
-  }
-}
 
 export default function PublishBar(props) {
   const {
@@ -246,6 +240,7 @@ export default function PublishBar(props) {
     bestTime = null,
     blocked = false,
     blockHint = "Fix the errors above to post",
+    postingTimes = [],
   } = props;
   const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const hourText = (h) => new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: "numeric" }).replace(/\s?(AM|PM)/i, "");
@@ -280,52 +275,28 @@ export default function PublishBar(props) {
       </div>
       {mode === "schedule" ? (
         <div className="c2-sgrid">
-          <label className="c2-field">
+          <div className="c2-field">
             <span>Date</span>
-            <span className="c2-input">
+            <DatePicker value={date} min={minDate} onChange={setDate} label="Date" className="c2-input">
               <CalendarDays size={16} />
               <span className="c2-shown">{dateText(date)}</span>
-              <input
-                type="date"
-                className="c2-native"
-                min={minDate}
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                onClick={openPicker}
-                aria-label="Date"
-              />
-            </span>
-          </label>
-          <label className="c2-field">
+            </DatePicker>
+          </div>
+          <div className="c2-field">
             <span>Time</span>
-            <span className="c2-input">
+            <TimePicker value={time} onChange={setTime} postingTimes={postingTimes} label="Time" className="c2-input">
               <Clock3 size={16} />
               <span className="c2-shown">{timeText(time)}</span>
-              <input
-                type="time"
-                className="c2-native"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                onClick={openPicker}
-                aria-label="Time"
-              />
-            </span>
-          </label>
-          <label className="c2-field">
+            </TimePicker>
+          </div>
+          <div className="c2-field">
             <span>Time zone</span>
-            <span className="c2-input">
+            <TimeZonePicker value={timeZone} onChange={setTimeZone} zones={timezones} label="Time zone" className="c2-input">
               <Globe size={16} />
-              <select value={timeZone} onChange={(e) => setTimeZone(e.target.value)} aria-label="Time zone">
-                {!timezones.includes(timeZone) && <option value={timeZone}>{zoneName(timeZone)}</option>}
-                {timezones.map((tz) => (
-                  <option key={tz} value={tz}>
-                    {zoneName(tz)}
-                  </option>
-                ))}
-              </select>
+              <span className="c2-shown">{zoneName(timeZone)}</span>
               <ChevronDown size={14} className="c2-caret" />
-            </span>
-          </label>
+            </TimeZonePicker>
+          </div>
         </div>
       ) : (
         <div className="c2-sinfo" aria-live="polite">

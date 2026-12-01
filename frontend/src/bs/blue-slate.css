@@ -17,8 +17,12 @@
 /* buttons: 32px, 8px radius, one solid blue primary */
 .scd .btn { height: 32px; padding: 0 12px; gap: 8px; border-radius: 8px; font-size: 14px; }
 .scd .btn:focus-visible { box-shadow: 0 0 0 3px var(--focus-ring); }
-.scd .btn-primary, .scd .btn-grad { background: var(--grad); border: 1px solid transparent; color: #fff; filter: none; }
-.scd .btn-primary:hover:not(:disabled), .scd .btn-grad:hover:not(:disabled) { background: var(--grad-hover); border-color: transparent; filter: none; }
+.scd .btn-primary, .scd .btn-grad { background: var(--primary); border: 1px solid transparent; color: #fff; filter: none; box-shadow: none; }
+.scd .btn-primary:hover:not(:disabled), .scd .btn-grad:hover:not(:disabled) { background: var(--primary-hover); border-color: transparent; filter: none; }
+/* fix19: solid blue-slate primary (no gradient, no glow); pressed = --primary-active. */
+.scd .btn-primary:active:not(:disabled), .scd .btn-grad:active:not(:disabled) { background: var(--primary-active); }
+.scd .c2 .btn-primary:hover:not(:disabled), .scd .c2 .btn-grad:hover:not(:disabled), .scd .c2 .c2-pbtn:hover:not(:disabled), .scd .pop .btn-primary:hover:not(:disabled), .scd .fe .btn-grad:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); filter: none; }
+.scd .c2 .btn-primary:active:not(:disabled), .scd .c2 .btn-grad:active:not(:disabled), .scd .c2 .c2-pbtn:active:not(:disabled), .scd .pop .btn-primary:active:not(:disabled) { background: var(--primary-active); border-color: var(--primary-active); }
 html.dark .scd .btn-primary:hover, html.dark .scd .btn-grad:hover { filter: none; }
 .scd .btn-secondary { background: var(--surface); border-color: var(--border-strong); color: var(--text); box-shadow: var(--shadow-sm); }
 .scd .btn-secondary:hover { background: var(--surface-2); }
@@ -29,8 +33,8 @@ html.dark .scd .btn-primary:hover, html.dark .scd .btn-grad:hover { filter: none
 .scd .btn-icon { width: 32px; padding: 0; }
 .scd .btn-sm.btn-icon { width: 28px; }
 .scd .pop .btn-primary, .scd .fe .btn-grad, .scd .c2 .btn-grad, .scd .c2 .c2-pbtn { background: var(--primary); color: #fff; border: 1px solid var(--primary); }
-.scd .c2 { --g: var(--grad); --gt: #fff; }
-.scd.dark .c2, html.dark .scd .c2, [data-theme=dark] .scd .c2 { --g: var(--grad); --gt: #fff; }
+.scd .c2 { --g: var(--primary); --gt: #fff; }
+.scd.dark .c2, html.dark .scd .c2, [data-theme=dark] .scd .c2 { --g: var(--primary); --gt: #fff; }
 /* the preview keeps the old composer accent */
 .scd .c2 .c2-pv, .scd.dark .c2 .c2-pv, html.dark .scd .c2 .c2-pv, [data-theme=dark] .scd .c2 .c2-pv { --g: linear-gradient(135deg,#4F46E5,#7C3AED); --gt: #fff; }
 

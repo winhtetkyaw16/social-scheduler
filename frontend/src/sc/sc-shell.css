@@ -125,7 +125,7 @@ html.dark .scd .input[aria-invalid="true"] { border-color: #f97066; box-shadow: 
 .scd .pop .pp-menu .danger{color:var(--text-2)}
 .scd .pop .pp-confirm .btn-danger{background:none;color:#B4646A;border:1px solid var(--border);box-shadow:none}
 html.dark .scd .pop .pp-confirm .btn-danger,[data-theme=dark] .scd .pop .pp-confirm .btn-danger{color:#E3A0A5}
-.scd .pop .btn-primary{background:linear-gradient(135deg,#4F46E5,#7C3AED);color:#FFFFFF;border:0}
+.scd .pop .btn-primary{background:var(--primary);color:#FFFFFF;border:0}
 .scd .cal .chip.failed,.scd .week .ev.failed{background:var(--surface-2)}
 .scd .cal .chip.sel{outline-color:var(--text)}
 
@@ -234,7 +234,7 @@ html.dark .with-ch .cht.ch-badge,.dark .with-ch .cht.ch-badge,html.dark .cht.av-
 .scd .fe .fe-del{color:var(--error);background:none;border:0;padding-left:8px;padding-right:8px;box-shadow:none}
 .scd .fe .fe-del:hover{background:color-mix(in srgb,var(--error) 8%,transparent)}
 .scd .fe .btn-ghost{background:none;border:0;box-shadow:none;color:var(--text-2)}
-.scd .fe .btn-grad{background:linear-gradient(135deg,#4F46E5,#7C3AED);color:#fff;border:0}
+.scd .fe .btn-grad{background:var(--primary);color:#fff;border:0}
 .scd .fe .btn-grad:disabled{opacity:.55}
 .scd .fe .fe-foot-m{flex-direction:column;align-items:stretch;gap:10px;padding:16px 18px 24px}
 .scd .fe .fe-foot-m .btn{justify-content:center;height:44px;width:100%}

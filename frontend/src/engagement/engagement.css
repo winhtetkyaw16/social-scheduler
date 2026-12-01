@@ -17,7 +17,7 @@
 .eng-drawer:focus { outline: none; }
 .eng-iconbtn:focus, .eng-back:focus, .eng-drawer :focus { outline: none; }
 .eng-iconbtn:focus-visible, .eng-back:focus-visible {
-  outline: none; box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.3);
+  outline: none; box-shadow: 0 0 0 2px var(--focus-ring);
 }
 @media (min-width: 1024px) { .eng-drawer { width: 640px; } }
 @media (min-width: 768px) and (max-width: 1023px) { .eng-drawer { width: calc(100vw - 64px); } }
@@ -160,7 +160,7 @@
 .eng-replybox {
   margin-top: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 12px; background: var(--surface);
 }
-.eng-replybox:focus-within { border-color: #6366f1; box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.3); }
+.eng-replybox:focus-within { border-color: var(--focus); box-shadow: 0 0 0 2px var(--focus-ring); }
 .eng-replybox textarea {
   width: 100%; border: 0; resize: none; background: transparent; color: var(--text);
   font: inherit; font-size: 14px; line-height: 22px; min-height: 44px; padding: 0;

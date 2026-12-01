@@ -152,7 +152,7 @@ html.sb-collapsed { --sidebar-w: 64px; }
 /* top-right avatar menu */
 .snav-acct { position: relative; display: flex; align-items: center; margin-left: 8px; }
 .snav-acct .snav-account { margin: 0; padding: 0; border: 0; background: transparent; border-radius: 999px; cursor: pointer; }
-.snav-acct .snav-account:focus-visible { outline: 2px solid var(--primary, #7C3AED); outline-offset: 2px; }
+.snav-acct .snav-account:focus-visible { outline: 2px solid var(--primary, #2563EB); outline-offset: 2px; }
 .snav-acct.is-mobile { margin-left: 0; }
 .snav-acct-menu {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: 220px;

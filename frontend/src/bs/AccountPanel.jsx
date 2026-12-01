@@ -31,6 +31,7 @@ import {
 } from "./accountStats.js";
 import { profileUrl } from "./profileUrl.js";
 import { networkColor } from "./networks.js";
+import { PILL_CLASS, remotePostStatusLabel, statusTone } from "../postStatus.js";
 import { Bars, LineChart } from "./charts.jsx";
 
 const TABS = [
@@ -55,7 +56,10 @@ function ago(value) {
   const days = Math.round(hours / 24);
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
-function statusPill(post) {
+function statusPill(post, account) {
+  // fix18: same amber tone as the Queue/Sent list for posts deleted on the network.
+  const deleted = remotePostStatusLabel(post, account);
+  if (deleted) return <span className={`bs-pill ${PILL_CLASS[statusTone(post)]}`}>{deleted}</span>;
   if (post.status === "published") return <span className="bs-pill is-green">Published</span>;
   if (post.status === "failed") return <span className="bs-pill is-red">Couldn’t post</span>;
   if (post.status === "draft") return <span className="bs-pill">Draft</span>;
@@ -271,7 +275,7 @@ export default function AccountPanel({
             {tab === "overview" ? (
               <Overview account={account} mine={mine} counts={counts} snaps={snaps} inbox={inbox} loading={loadingSnaps} onTab={setTab} onOpenPost={onOpenPost} onCreatePost={onCreatePost} />
             ) : tab === "posts" ? (
-              <PostsTab mine={mine} counts={counts} snaps={snaps} request={request} onOpenPost={onOpenPost} onRefresh={onRefresh} />
+              <PostsTab account={account} mine={mine} counts={counts} snaps={snaps} request={request} onOpenPost={onOpenPost} onRefresh={onRefresh} />
             ) : tab === "comments" ? (
               <CommentsTab account={account} inbox={inbox} error={inboxError} client={client} onOpenPost={onOpenPost} onChanged={() => setNonce((n) => n + 1)} />
             ) : (
@@ -466,7 +470,7 @@ function Kpi({ label, value, change, format = compact, points = false, loading }
   );
 }
 
-function PostsTab({ mine, counts, snaps, request, onOpenPost, onRefresh }) {
+function PostsTab({ account, mine, counts, snaps, request, onOpenPost, onRefresh }) {
   const [seg, setSeg] = useState("all");
   const [q, setQ] = useState("");
   const [order, setOrder] = useState("new");
@@ -549,7 +553,7 @@ function PostsTab({ mine, counts, snaps, request, onOpenPost, onRefresh }) {
                 <span className="r num">{snap?.likes != null ? compact(snap.likes) : "—"}</span>
                 <span className="r num">{snap?.comments != null ? compact(snap.comments) : "—"}</span>
                 <span className="r num">{snap ? compact(snap.reach ?? snap.impressions) : "—"}</span>
-                <span>{statusPill(post)}</span>
+                <span>{statusPill(post, account)}</span>
                 <span className="r">
                   {post.status === "failed" ? (
                     <button type="button" className="btn btn-secondary btn-sm" disabled={busy === post.id} onClick={() => void retry(post)}>

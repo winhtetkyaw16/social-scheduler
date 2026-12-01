@@ -6,6 +6,7 @@ import { Clock, Plus, X } from "lucide-react";
 import { modalLayerClass } from "../modalLayer.js";
 import useBodyScrollLock from "../useBodyScrollLock.js";
 import { IdAvatar, ChannelTile, accountDisplayName } from "../sc/ui.jsx";
+import { BADGE_CLASS, remotePostStatusLabel, statusTone } from "../postStatus.js";
 import {
   STATUS_LABEL,
   NEW_POST_LABEL,
@@ -31,6 +32,9 @@ function DayCard({ post, account, platform, onOpen, onEdit }) {
   const media = cardMedia(post);
   const name = account ? accountDisplayName(account) : networkName(platform);
   const caption = String(post.content || "").trim() || "No caption";
+  // fix18: "Deleted on <network>" uses the same amber badge tone as the Queue/Sent list.
+  const deletedLabel = remotePostStatusLabel(post, account || (platform ? { platform } : null));
+  const deletedTone = deletedLabel ? statusTone(post) : null;
   return (
     <div
       className={`dd-card st-${status}`}
@@ -49,7 +53,13 @@ function DayCard({ post, account, platform, onOpen, onEdit }) {
             </b>
             <span className="dd-net">{networkName(platform)}</span>
           </div>
-          <span className={`dd-pill dd-pill-${status}`}>{STATUS_LABEL[status]}</span>
+          {deletedLabel ? (
+            <span className={`dd-pill ${BADGE_CLASS[deletedTone]}`} data-tone={deletedTone}>
+              {deletedLabel}
+            </span>
+          ) : (
+            <span className={`dd-pill dd-pill-${status}`}>{STATUS_LABEL[status]}</span>
+          )}
         </div>
         <p className="dd-cap">{caption}</p>
         <div className="dd-acts">

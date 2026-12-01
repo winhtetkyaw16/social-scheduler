@@ -190,7 +190,11 @@ html.dark .with-ch .cht.ch-badge,.dark .with-ch .cht.ch-badge,html.dark .cht.av-
 .scd .pp-id-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .scd .pp-name{font-size:14px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .scd .pp-sub{font-size:12px;color:var(--text-3);margin-top:2px}
-.scd .pp-pub .badge,.scd .pop.pp-pub .badge{background:var(--success-soft)!important;color:var(--success)!important;padding:2px 9px;font-size:12px;font-weight:600}
+/* fix18: published popover pill follows the shared status tone (postStatus.js STATUS_TONE) */
+.scd .pp-pub .badge,.scd .pop.pp-pub .badge{background:var(--surface-2)!important;color:var(--text-2)!important;border-color:var(--border)!important;padding:2px 9px;font-size:12px;font-weight:600}
+.scd .pp-pub .badge.b-success,.scd .pop.pp-pub .badge.b-success{background:var(--success-soft)!important;color:var(--success)!important;border-color:var(--success-border,transparent)!important}
+.scd .pp-pub .badge.b-warning,.scd .pop.pp-pub .badge.b-warning{background:var(--warning-soft)!important;color:var(--warning)!important;border-color:var(--warning-border,transparent)!important}
+.scd .pp-pub .badge.b-error,.scd .pop.pp-pub .badge.b-error{background:var(--error-soft)!important;color:var(--error)!important;border-color:var(--error-border,transparent)!important}
 .scd .pp-pub .badge::before,.scd .pop.pp-pub .badge::before{width:6px;height:6px;opacity:1;background:currentColor}
 .scd .pp-pub .pp-thumb,.scd .pop.pp-pub .pp-thumb{filter:none;width:72px;height:72px;border-radius:12px;background:var(--surface-2)}
 .scd .pp-pub-foot{justify-content:flex-end;border-top:1px solid var(--border)}

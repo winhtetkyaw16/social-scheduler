@@ -10,7 +10,7 @@ import {
   Receipt,
 } from "lucide-react";
 import { facebookKind, realHandle } from "../pagePicker.js";
-import { remotePostStatusLabel } from "../postStatus.js";
+import { BADGE_CLASS, remotePostStatusLabel, statusKey, toneOf } from "../postStatus.js";
 import facebookGlyph from "../assets/logos/facebook-glyph.svg";
 import instagramGlyph from "../assets/logos/instagram-glyph.svg";
 import linkedinGlyph from "../assets/logos/linkedin-glyph.svg";
@@ -289,26 +289,17 @@ export function Ico({ d, children, style }) {
 // Status badges: neutral for anything still waiting (scheduled, queued, draft, pending),
 // green for done, amber for "needs a look soon", red only for failures.
 export function StatusBadge({ status, post, account }) {
+  const s = statusKey(post, status, { checkConfirmed: true });
+  const tone = toneOf(s);
   const remoteStatusLabel = remotePostStatusLabel(post, account);
   if (remoteStatusLabel) {
-    return <span className="badge b-warning">{remoteStatusLabel}</span>;
+    return (
+      <span className={`badge ${BADGE_CLASS[tone]}`} data-tone={tone}>
+        {remoteStatusLabel}
+      </span>
+    );
   }
-  const s = status === "published" && post && !post.provider_post_id ? "unconfirmed" : status;
-  const cls =
-    {
-      published: "b-success",
-      scheduled: "",
-      queued: "",
-      publishing: "",
-      failed: "b-error",
-      draft: "",
-      unconfirmed: "b-warning",
-      archived: "",
-      pending: "",
-      approved: "b-success",
-      rejected: "b-error",
-      changes_requested: "b-warning",
-    }[s] || "";
+  const cls = BADGE_CLASS[tone];
   const label =
     {
       published: "Published",
@@ -324,7 +315,11 @@ export function StatusBadge({ status, post, account }) {
       rejected: "Rejected",
       changes_requested: "Changes requested",
     }[s] || s;
-  return <span className={`badge ${cls}`}>{label}</span>;
+  return (
+    <span className={`badge ${cls}`} data-tone={tone}>
+      {label}
+    </span>
+  );
 }
 
 // Older callers pass an emoji as `art`; show a calm line icon instead.

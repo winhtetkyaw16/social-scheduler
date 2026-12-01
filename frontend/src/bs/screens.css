@@ -820,3 +820,5 @@ html.dark .scd .ch-table tr.is-error td, .scd.dark .ch-table tr.is-error td { ba
 .dark .c2 .ed.no-drop .ed-drop span, [data-theme=dark] .c2 .ed.no-drop .ed-drop span { color: #CBD5E1; border-color: #334155; }
 @keyframes ed-drop-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .scd .c2 .ed-drop { animation: none; } }
+/* fix18: "Deleted on <network>" in the day dialog = the list's amber .b-warning badge */
+.scd .dd-pill.b-warning { background: var(--warning-soft); color: var(--warning); border-color: var(--warning-border); }

@@ -1,4 +1,4 @@
-// Blue-slate confirm dialog used instead of the browser's native confirm box, plus a small toast for the result.
+// Blue-slate confirm dialog used instead of the browser's native confirm box (results show in the app toast).
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { modalLayerClass } from "../modalLayer.js";
@@ -136,26 +136,6 @@ export function ConfirmDialog({
             </button>
           </div>
         </div>
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
-/** Small toast at the bottom center that hides itself after `ms`. */
-export function MiniToast({ text, onDone, ms = 2600 }) {
-  const done = useRef(onDone);
-  done.current = onDone;
-  useEffect(() => {
-    if (!text) return undefined;
-    const t = setTimeout(() => done.current?.(), ms);
-    return () => clearTimeout(t);
-  }, [text, ms]);
-  if (!text) return null;
-  return createPortal(
-    <div className={modalLayerClass(document, "cfd-toast-layer")}>
-      <div className="cfd-toast" role="status" data-bs="mini-toast">
-        {text}
       </div>
     </div>,
     document.body,

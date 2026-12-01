@@ -3,8 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ArrowRight, Check, Lightbulb, RotateCcw, X } from "lucide-react";
 import { IdAvatar, Avatar, ChannelTile, accountDisplayName, accountHandle, postTitle } from "../sc/ui.jsx";
-import { PostRowMenu, DeletePostModal, DeleteFailedToast, failedBannerText } from "../sc/PostActions.jsx";
-import { publishedDeleteController } from "../publishedDelete.js";
+import { PostRowMenu, DeletePostModal, showDeleteFailedToast, failedBannerText } from "../sc/PostActions.jsx";
 import { selectUpNext, upNextTime } from "../upNext.js";
 import { networkLabel } from "../accountCaptions.js";
 import useInsights from "./useInsights.js";
@@ -112,8 +111,6 @@ export default function Dashboard({
   const [upTab, setUpTab] = useState("all");
   const [metric, setMetric] = useState("impressions");
   const [deleting, setDeleting] = useState(null);
-  const [deleteFail, setDeleteFail] = useState(null);
-  const [retryingDelete, setRetryingDelete] = useState(false);
   const [slots, setSlots] = useState(null);
   const [history, setHistory] = useState(null);
   const [hideStart, setHideStart] = useState(() => {
@@ -153,18 +150,6 @@ export default function Dashboard({
     };
   }, [request]);
 
-  async function retryFailedDelete() {
-    if (!deleteFail || !request) return;
-    const { post, network } = deleteFail;
-    if (publishedDeleteController.isBusy(post.id)) return;
-    setRetryingDelete(true);
-    const result = await publishedDeleteController.run(request, post);
-    setRetryingDelete(false);
-    if (result.status === "ok") {
-      setDeleteFail(null);
-      onPostDeleted?.(post, { remote: true, network });
-    }
-  }
 
   const hour = now.getHours();
   const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
@@ -708,10 +693,11 @@ export default function Dashboard({
           request={request}
           onClose={() => setDeleting(null)}
           onDeleted={(p, info) => onPostDeleted?.(p, info)}
-          onRemoteFailed={(post, network) => setDeleteFail({ post, network })}
+          onRemoteFailed={(post, network, error) =>
+            showDeleteFailedToast({ post, network, error, request, onDeleted: (p, info) => onPostDeleted?.(p, info) })
+          }
         />
       )}
-      {deleteFail && <DeleteFailedToast network={deleteFail.network} busy={retryingDelete} onTryAgain={retryFailedDelete} />}
     </div>
   );
 }

@@ -13,8 +13,10 @@ import {
   rowMenuActions,
   deleteModalBody,
   remoteDeleteFailedMessage,
+  remoteDeleteFailedToast,
   publishedDeleteController,
 } from "../publishedDelete.js";
+import { toastStore } from "../bs/toastModel.js";
 
 export {
   NETWORK_NAMES,
@@ -213,7 +215,7 @@ export function DeletePostModal({ post, account, request, onClose, onDeleted, on
     }
     if (remote) {
       onClose();
-      onRemoteFailed?.(post, network);
+      onRemoteFailed?.(post, network, result.error);
       return;
     }
     setError(result.error?.message || "Could not delete this post.");
@@ -250,22 +252,24 @@ export function DeletePostModal({ post, account, request, onClose, onDeleted, on
   );
 }
 
-/** Dark toast after a failed remote delete. Try again retries the same post via the shared controller. */
-export function DeleteFailedToast({ network, busy, onTryAgain }) {
-  return createPortal(
-    <div className="scd sc-del-toast-layer">
-      <div className="sc-del-toast" role="status">
-        <p>{remoteDeleteFailedMessage(network)}</p>
-        <button
-          type="button"
-          className="sc-del-toast-retry"
-          disabled={busy}
-          onClick={() => void onTryAgain?.()}
-        >
-          Try again
-        </button>
-      </div>
-    </div>,
-    document.body,
-  );
+/**
+ * Error toast after a failed remote delete (shared app toast). "Try again" retries the same post via
+ * the shared controller; a second failure shows the toast again, success runs onDeleted.
+ */
+export function showDeleteFailedToast({ post, network, error, request, onDeleted }) {
+  const { title, message } = remoteDeleteFailedToast(network, error);
+  toastStore.show({
+    kind: "error",
+    title,
+    message,
+    action: {
+      label: "Try again",
+      onClick: async () => {
+        if (!post || publishedDeleteController.isBusy(post.id)) return;
+        const result = await publishedDeleteController.run(request, post);
+        if (result.status === "ok") await onDeleted?.(post, { remote: true, network });
+        else if (result.status === "error") showDeleteFailedToast({ post, network, error: result.error, request, onDeleted });
+      },
+    },
+  });
 }

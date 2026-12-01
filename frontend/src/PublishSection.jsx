@@ -38,7 +38,7 @@ import RenderErrorBoundary from "./RenderErrorBoundary.jsx";
 import {
   PostRowMenu,
   DeletePostModal,
-  DeleteFailedToast,
+  showDeleteFailedToast,
   deleteCopy,
   failedBannerText,
   friendlyError,
@@ -59,7 +59,8 @@ import {
 import { menuPlacement } from "./menuPlacement.js";
 import { modalLayerClass } from "./modalLayer.js";
 import ChannelFilter from "./bs/ChannelFilter.jsx";
-import { ConfirmDialog, ConfirmPreview, MiniToast } from "./bs/ConfirmDialog.jsx";
+import { ConfirmDialog, ConfirmPreview } from "./bs/ConfirmDialog.jsx";
+import { toastStore } from "./bs/toastModel.js";
 import { CONFIRM_COPY } from "./bs/confirmCopy.js";
 import { DateTimeFields, TimePicker } from "./bs/Pickers.jsx";
 import { isoDate } from "./bs/pickerModel.js";
@@ -1059,7 +1060,6 @@ function DraftsView({
   const [notice, setNotice] = useState("");
   const [confirmDraft, setConfirmDraft] = useState(null);
   const [confirmError, setConfirmError] = useState("");
-  const [toast, setToast] = useState("");
   const [scheduleFor, setScheduleFor] = useState(null);
   const [scheduleValue, setScheduleValue] = useState("");
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -1135,7 +1135,7 @@ function DraftsView({
       }
       setConfirmDraft(null);
       setNotice("");
-      setToast(CONFIRM_COPY.deleteDraft.done);
+      toastStore.show({ kind: "success", title: CONFIRM_COPY.deleteDraft.done });
     } catch (e) {
       setConfirmError(e.message || "Could not delete this draft.");
     } finally {
@@ -1305,7 +1305,6 @@ function DraftsView({
           />
         </ConfirmDialog>
       )}
-      <MiniToast text={toast} onDone={() => setToast("")} />
       {loading ? (
         <div className="grid g3">
           {[0, 1, 2].map((i) => (
@@ -2798,24 +2797,10 @@ export default function PublishSection({
     } else openPost(post);
   }
   const [deletingPost, setDeletingPost] = useState(null);
-  const [deleteFail, setDeleteFail] = useState(null);
-  const [retryingDelete, setRetryingDelete] = useState(false);
   async function afterDelete(post, info) {
     if (selectedPost?.id === post.id) closePopover();
     if (onPostDeleted) await onPostDeleted(post, info);
     else await onRefresh?.();
-  }
-  async function retryFailedDelete() {
-    if (!deleteFail) return;
-    const { post, network } = deleteFail;
-    if (publishedDeleteController.isBusy(post.id)) return;
-    setRetryingDelete(true);
-    const result = await publishedDeleteController.run(request, post);
-    setRetryingDelete(false);
-    if (result.status === "ok") {
-      setDeleteFail(null);
-      await afterDelete(post, { remote: true, network });
-    }
   }
   // Drafts count for the Queue tabs (server drafts plus ones kept in this session).
   const [draftCount, setDraftCount] = useState(null);
@@ -2985,14 +2970,9 @@ export default function PublishSection({
           request={request}
           onClose={() => setDeletingPost(null)}
           onDeleted={afterDelete}
-          onRemoteFailed={(post, network) => setDeleteFail({ post, network })}
-        />
-      )}
-      {deleteFail && (
-        <DeleteFailedToast
-          network={deleteFail.network}
-          busy={retryingDelete}
-          onTryAgain={retryFailedDelete}
+          onRemoteFailed={(post, network, error) =>
+            showDeleteFailedToast({ post, network, error, request, onDeleted: afterDelete })
+          }
         />
       )}
       {editingPost && (

@@ -21,10 +21,9 @@ import {
 import {
   PostRowMenu,
   DeletePostModal,
-  DeleteFailedToast,
+  showDeleteFailedToast,
   failedBannerText,
 } from "./PostActions.jsx";
-import { publishedDeleteController } from "../publishedDelete.js";
 import markPng from "../assets/brand/socialcastly-mark-256.png";
 import lockupLight from "../assets/brand/socialcastly-lockup-light.png";
 import lockupDark from "../assets/brand/socialcastly-lockup-dark.png";
@@ -248,20 +247,6 @@ export function Dashboard({
 }) {
   const [range, setRange] = useState("week");
   const [deleting, setDeleting] = useState(null);
-  const [deleteFail, setDeleteFail] = useState(null);
-  const [retryingDelete, setRetryingDelete] = useState(false);
-  async function retryFailedDelete() {
-    if (!deleteFail || !request) return;
-    const { post, network } = deleteFail;
-    if (publishedDeleteController.isBusy(post.id)) return;
-    setRetryingDelete(true);
-    const result = await publishedDeleteController.run(request, post);
-    setRetryingDelete(false);
-    if (result.status === "ok") {
-      setDeleteFail(null);
-      onPostDeleted?.(post, { remote: true, network });
-    }
-  }
   const acc = new Map(accounts.map((a) => [a.id, a]));
   const now = new Date();
   const hour = now.getHours();
@@ -477,14 +462,9 @@ export function Dashboard({
           request={request}
           onClose={() => setDeleting(null)}
           onDeleted={(p, info) => onPostDeleted?.(p, info)}
-          onRemoteFailed={(post, network) => setDeleteFail({ post, network })}
-        />
-      )}
-      {deleteFail && (
-        <DeleteFailedToast
-          network={deleteFail.network}
-          busy={retryingDelete}
-          onTryAgain={retryFailedDelete}
+          onRemoteFailed={(post, network, error) =>
+            showDeleteFailedToast({ post, network, error, request, onDeleted: (p, info) => onPostDeleted?.(p, info) })
+          }
         />
       )}
     </>

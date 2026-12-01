@@ -63,6 +63,22 @@ export function remoteDeleteFailedMessage(network) {
   return `Couldn't delete from ${network}. It's not your fault \u2014 please try again later.`;
 }
 
+/**
+ * Title + message for the failed remote-delete toast. When the network refused the request
+ * (the server reports "HTTP 401/403"), trying again later won't help, so say what will.
+ */
+export function remoteDeleteFailedToast(network, error) {
+  const name = network || "the network";
+  const detail = `${error?.detail || ""} ${error?.message || ""}`;
+  const refused = [401, 403].includes(error?.providerStatus) || /\(HTTP 40[13]\)/.test(detail);
+  return {
+    title: `Couldn't delete from ${name}`,
+    message: refused
+      ? `${name} didn't let SocialCastly delete it. Reconnect ${name}, then try again \u2014 or delete it in the ${name} app.`
+      : "It's not your fault \u2014 please try again later.",
+  };
+}
+
 export const TIKTOK_NO_DELETE_NOTE =
   "TikTok doesn't allow deleting from SocialCastly. You can delete it in the TikTok app.";
 

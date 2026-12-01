@@ -43,6 +43,7 @@ import {
 import EmojiPicker from "./EmojiPicker.jsx";
 import PublishBar, { ScheduleButton, useNextQueueSlot } from "./sc/PublishBar.jsx";
 import { mondayWeekday, postingTimesFor } from "./bs/pickerModel.js";
+import { toastStore } from "./bs/toastModel.js";
 import ChannelPicker from "./bs/ChannelPicker.jsx";
 import useInsights from "./bs/useInsights.js";
 import { bestTimes } from "./bs/dashboardModel.js";
@@ -220,9 +221,6 @@ export default function ComposerV2(props) {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   useBodyScrollLock(sheetOpen);
-  const [mtoast, setMtoast] = useState(null);
-  const toastTimer = useRef(0);
-  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
   const textarea = useRef(null);
   const emojiBtn = useRef(null);
   const fileInput = useRef(null);
@@ -381,16 +379,15 @@ export default function ComposerV2(props) {
   );
   const fixCount = fixPlan.counts.changing;
   const fixTrigger = useRef(null);
-  const startToast = () => {
-    window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setMtoast(null), 10000);
-  };
   function applyFix(result) {
     const { count, undo } = applyMediaFix(result);
     setSheetOpen(false);
     setReviewOpen(false);
-    setMtoast({ count, undo });
-    startToast();
+    toastStore.show({
+      kind: "success",
+      title: `Media updated for ${count} account${count === 1 ? "" : "s"}`,
+      action: { label: "Undo", onClick: () => undo() },
+    });
   }
   // Every publish action is disabled while a blocking error remains (Save draft stays enabled).
   const block = publishBlock({ channelWarnings, mediaReport });
@@ -1234,30 +1231,6 @@ export default function ComposerV2(props) {
               nameOf={(a) => accountDisplayName(a)}
               renderAvatar={(a) => <IdAvatar account={a} size={36} />}
             />
-          )}
-          {mtoast && (
-            <div
-              className="mtoast"
-              role="status"
-              aria-live="polite"
-              onMouseEnter={() => window.clearTimeout(toastTimer.current)}
-              onMouseLeave={startToast}
-              onFocus={() => window.clearTimeout(toastTimer.current)}
-              onBlur={startToast}
-            >
-              Media updated for {mtoast.count} account{mtoast.count === 1 ? "" : "s"}.{" "}
-              <button
-                type="button"
-                className="lnk"
-                onClick={() => {
-                  window.clearTimeout(toastTimer.current);
-                  mtoast.undo();
-                  setMtoast(null);
-                }}
-              >
-                Undo
-              </button>
-            </div>
           )}
           {warnGroups.length > 0 && (
             <div className="c2-blockers gerr-l" role="alert">

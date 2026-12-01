@@ -78,5 +78,9 @@ export function requestError(status, body, headers) {
   }
   if (detail === "Invalid credentials, please try again") message = "Check your email and password and try again.";
   if (!message) message = fallbackMessages[status] || "SocialCastly couldn't complete this request. Please try again later.";
-  return Object.assign(new Error(message), { status, detail: message });
+  // The network's own status when the server reports one, e.g. "Remote delete failed (HTTP 403)".
+  // Never shown to people; only used to pick friendlier copy.
+  const providerMatch = typeof detail === "string" ? /\(HTTP (\d{3})\)/.exec(detail) : null;
+  const extra = providerMatch ? { providerStatus: Number(providerMatch[1]) } : {};
+  return Object.assign(new Error(message), { status, detail: message, ...extra });
 }

@@ -35,6 +35,8 @@ import useBodyScrollLock from "./useBodyScrollLock.js";
 import { cleanFbHash } from "./scrollLock.js";
 import { ConfirmDialog, ConfirmPreview } from "./bs/ConfirmDialog.jsx";
 import { CONFIRM_COPY } from "./bs/confirmCopy.js";
+import Toaster from "./bs/Toaster.jsx";
+import { toastStore } from "./bs/toastModel.js";
 
 if (typeof window !== "undefined") cleanFbHash(window.location, window.history);
 import ModalPortal from "./ModalPortal.jsx";
@@ -502,34 +504,6 @@ function makeIdempotencyKey() {
   return crypto.randomUUID
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
-function Toast({ toast, onClose }) {
-  if (!toast) return null;
-  const success = toast.kind === "success";
-  return (
-    <div
-      role="status"
-      className={`fixed bottom-5 right-5 z-[100] flex max-w-sm items-start gap-3 rounded-2xl border p-4 shadow-2xl animate-fade-up ${success ? "border-emerald-200 bg-white text-slate-900" : "border-rose-200 bg-white text-slate-900"}`}
-    >
-      {success ? (
-        <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-500" />
-      ) : (
-        <CircleHelp className="mt-0.5 h-5 w-5 text-rose-500" />
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold">{toast.title}</p>
-        <p className="mt-1 text-xs leading-5 text-slate-500">{toast.message}</p>
-      </div>
-      <button
-        onClick={onClose}
-        aria-label="Dismiss notification"
-        className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
-      >
-        <XIcon size={15} />
-      </button>
-    </div>
-  );
 }
 
 function AuthScreen({
@@ -1590,7 +1564,6 @@ function App() {
   const [saving, setSaving] = useState(false);
   const [loadingAccounts, setLoadingAccounts] = useState(false);
   const [uploadBusy, setUploadBusy] = useState(false);
-  const [toast, setToast] = useState(null);
   const [editingDraftId, setEditingDraftId] = useState("");
   const [quickTool, setQuickTool] = useState(null);
   const [quickFile, setQuickFile] = useState(null);
@@ -1654,14 +1627,11 @@ function App() {
   const detailFromPosts = useRef(false);
   const unreadRequest = useRef(0);
   const [remember, setRemember] = useState(true);
-  const toastTimer = useRef(null);
   const mediaUrls = useRef(new Map());
   const formatOverridesRef = useRef({});
 
   const notify = useCallback((next) => {
-    setToast(next);
-    window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 5500);
+    if (next) toastStore.show(next);
   }, []);
   const authenticatedFetch = useCallback(
     (path, options = {}) => api(path, { ...options, token }),
@@ -1710,7 +1680,6 @@ function App() {
 
   useEffect(
     () => () => {
-      window.clearTimeout(toastTimer.current);
       mediaUrls.current.forEach((url) => URL.revokeObjectURL(url));
     },
     [],
@@ -3272,7 +3241,7 @@ function App() {
           remember={remember}
           setRemember={setRemember}
         />
-        <Toast toast={toast} onClose={() => setToast(null)} />
+        <Toaster />
       </>
     );
 
@@ -3721,7 +3690,7 @@ function App() {
         busy={connectBusy}
         error={connectError}
       />
-      <Toast toast={toast} onClose={() => setToast(null)} />
+      <Toaster />
       {accountPanelId ? (
         <RenderErrorBoundary scope="Account overview" compact>
           <AccountPanel

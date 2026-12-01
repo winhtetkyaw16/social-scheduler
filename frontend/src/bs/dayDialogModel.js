@@ -1,6 +1,7 @@
 // Pure helpers for the Calendar day dialog (fix16): status, counts, channel chips, filtering,
 // time groups and past/future day. No React, so node --test can cover it.
 import { NETWORK_LABEL } from "./networks.js";
+import { cellKey, isPastDayKey } from "./calendarDays.js";
 
 /** Three card states: "published" (green), "scheduled" (blue/neutral) and "failed" (red, "Couldn't post"). */
 export function dayStatus(post) {
@@ -100,14 +101,9 @@ function defaultTime(d) {
   return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 }
 
-function startOfDay(d) {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x.getTime();
-}
-/** True when the day is before today (local time). Today and later days can take a new post. */
-export function isPastDay(date, now = new Date()) {
-  return startOfDay(date) < startOfDay(now);
+/** True when the day is before today (workspace time zone). Today and later days can take a new post. */
+export function isPastDay(date, now = new Date(), timeZone) {
+  return isPastDayKey(cellKey(date), now, timeZone);
 }
 
 export const PAST_DAY_NOTE = "This day has already passed, so you can't add a new post here.";

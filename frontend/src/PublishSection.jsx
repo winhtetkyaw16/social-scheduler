@@ -61,6 +61,7 @@ import { modalLayerClass } from "./modalLayer.js";
 import ChannelFilter from "./bs/ChannelFilter.jsx";
 import { ConfirmDialog, ConfirmPreview } from "./bs/ConfirmDialog.jsx";
 import DayDialog from "./bs/DayDialog.jsx";
+import { createTitle, isPastDayKey, isPastSlot, zonedNow } from "./bs/calendarDays.js";
 import { toastStore } from "./bs/toastModel.js";
 import { CONFIRM_COPY } from "./bs/confirmCopy.js";
 import { DateTimeFields, TimePicker } from "./bs/Pickers.jsx";
@@ -519,6 +520,7 @@ function MonthCalendar({
   async function reschedulePostGroup(post, targetDate) {
     if (!request || !post || !canDragPost(post)) return;
     const targetKey = dateKey(targetDate);
+    if (isPastDayKey(targetKey)) return;
     if (dateKey(post.scheduled_at) === targetKey) return;
     const group = siblingPosts(post);
     const targets = group.length ? group : [post];
@@ -552,6 +554,8 @@ function MonthCalendar({
   const closeDay = React.useCallback(() => setDayDetail(null), []);
 
   function dropProps(date, key) {
+    // Posts can't be moved onto a day that has already passed: no highlight, no drop.
+    if (isPastDayKey(dateKey(date))) return {};
     return {
       onDragOver: (event) => {
         event.preventDefault();
@@ -615,7 +619,7 @@ function MonthCalendar({
         .filter(Boolean),
     ),
   ];
-  const todayKey = dateKey(new Date());
+  const todayKey = zonedNow().key;
   const sortedFor = (key) =>
     (grouped.get(key) || [])
       .slice()
@@ -718,16 +722,17 @@ function MonthCalendar({
             const key = dateKey(date);
             const dayPosts = sortedFor(key);
             const out = date.getMonth() !== cursor.getMonth();
+            const past = isPastDayKey(key);
             return (
               <div
                 key={key}
                 data-day={key}
                 {...dropProps(date, key)}
-                onClick={() => openComposerForDay(date)}
-                title={`Create post on ${key}`}
-                className={`cell ${out ? "out" : ""} ${key === todayKey ? "today" : ""}`}
+                onClick={past ? undefined : () => openComposerForDay(date)}
+                title={createTitle(key, past)}
+                className={`cell ${out ? "out" : ""} ${key === todayKey ? "today" : ""} ${past ? "past" : ""}`}
                 style={{
-                  cursor: "pointer",
+                  cursor: past ? "default" : "pointer",
                   ...(dragOverKey === key
                     ? {
                         boxShadow: "inset 0 0 0 2px var(--primary)",
@@ -828,14 +833,16 @@ function MonthCalendar({
                 );
                 const isToday = key === todayKey;
                 const slotDate = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, 0);
+                const pastSlot = isPastSlot(key, h);
                 return (
                   <div
                     key={slotKey}
-                    className="s"
+                    className={`s${pastSlot ? " past" : ""}`}
+                    data-slot={slotKey}
                     {...dropProps(d, slotKey)}
-                    onClick={() => openComposerForDay(slotDate)}
+                    onClick={pastSlot ? undefined : () => openComposerForDay(slotDate)}
                     style={{
-                      cursor: "pointer",
+                      cursor: pastSlot ? "default" : "pointer",
                       background:
                         dragOverKey === slotKey
                           ? "var(--primary-soft)"

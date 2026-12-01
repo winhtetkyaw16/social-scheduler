@@ -577,7 +577,7 @@ function AuthScreen({
                   11:30<span>AM</span>
                 </div>
                 <span className="with-ch">
-                  <span className="avatar" style={{ background: "#2563EB", width: 36, height: 36 }}>
+                  <span className="avatar" style={{ background: "#4F46E5", width: 36, height: 36 }}>
                     SC
                   </span>
                   <span className="ch ch-linkedin sm">in</span>

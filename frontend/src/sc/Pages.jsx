@@ -219,7 +219,7 @@ function WeekBars({ posts, accounts, start, days = 7 }) {
                   <i
                     style={{
                       height: `${(perDay[i].length / max) * 100}%`,
-                      background: "color-mix(in srgb, var(--primary) 80%, transparent)",
+                      background: "rgba(99,102,241,.8)",
                     }}
                   />
                 )}
@@ -517,8 +517,8 @@ function PublishedChart({ series }) {
         >
           <defs>
             <linearGradient id="sc-pub-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#2563EB" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="#2563EB" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="#4F46E5" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="#4F46E5" stopOpacity="0.02" />
             </linearGradient>
           </defs>
           {ticks.map((tick) => (
@@ -536,7 +536,7 @@ function PublishedChart({ series }) {
           <path
             d={line("fail")}
             fill="none"
-            stroke="#93C5FD"
+            stroke="#A5B4FC"
             strokeWidth="2"
             strokeDasharray="4 4"
             vectorEffect="non-scaling-stroke"
@@ -544,7 +544,7 @@ function PublishedChart({ series }) {
           <path
             d={line("pub")}
             fill="none"
-            stroke="#2563EB"
+            stroke="#4F46E5"
             strokeWidth="2"
             vectorEffect="non-scaling-stroke"
           />
@@ -716,7 +716,7 @@ export function Analytics({ posts, accounts }) {
               Published
             </span>
             <span className="row" style={{ gap: 6 }}>
-              <i className="sc-legend-swatch" style={{ background: "#93C5FD" }} />
+              <i className="sc-legend-swatch" style={{ background: "#A5B4FC" }} />
               Failed
             </span>
           </div>

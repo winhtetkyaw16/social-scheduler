@@ -12,7 +12,7 @@
 .scd .fbp-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .scd .fbp-row{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px;border-radius:12px;border:1.5px solid transparent;cursor:pointer;outline:none;transition:background .12s,border-color .12s}
 .scd .fbp-row:hover{background:var(--surface-2)}
-.scd .fbp-row:focus-visible{box-shadow:0 0 0 3px var(--focus-ring)}
+.scd .fbp-row:focus-visible{box-shadow:0 0 0 3px rgba(79,70,229,.25)}
 .scd .fbp-row.on{border-color:var(--border-strong);background:var(--surface-2)}
 .scd .fbp-row.dis{cursor:default;opacity:.72}.scd .fbp-row.dis:hover{background:transparent}
 .scd .fbp-t{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -55,8 +55,8 @@ html.dark .scd .fbp-wrap,.scd.dark .fbp-wrap{background:rgba(2,6,23,.65)}
 .scd .fbp-x{border:0;outline:none;box-shadow:none;background:transparent}
 .scd .fbp-x:hover{background:var(--surface-2)}
 .scd .fbp-x:focus{border:0;outline:none;box-shadow:none}
-.scd .fbp-x:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
-html.dark .scd .fbp-x:focus-visible,.scd.dark .fbp-x:focus-visible{box-shadow:0 0 0 3px var(--focus-ring)}
+.scd .fbp-x:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(79,70,229,.25)}
+html.dark .scd .fbp-x:focus-visible,.scd.dark .fbp-x:focus-visible{box-shadow:0 0 0 3px rgba(129,140,248,.4)}
 /* Pre-OAuth Connect / Reconnect intro (narrower sheet, no header rule, plain bullets). */
 .scd .fbp-intro{width:440px}
 .scd .fbp-intro .fbp-h{border-bottom:0;padding-bottom:0}

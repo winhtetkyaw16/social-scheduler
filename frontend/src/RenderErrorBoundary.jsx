@@ -43,7 +43,7 @@ export default class RenderErrorBoundary extends React.Component {
           <button
             type="button"
             onClick={this.reset}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 px-3 py-2 text-[10px] font-bold text-white"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 via-purple-600 to-blue-600 px-3 py-2 text-[10px] font-bold text-white"
           >
             <RotateCcw size={12} />
             Try again

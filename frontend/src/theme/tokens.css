@@ -1,8 +1,7 @@
 /*
  * SocialCastly design tokens ("blue-slate"): the single source for colours, type, radius and spacing.
- * Sidebar follows the theme, slate greys for structure, one solid blue accent (#2563EB) for
- * actions and accents (fix19: the indigo/violet gradient token is gone). The SocialCastly logo
- * images keep their own fixed brand colours in both themes.
+ * Sidebar follows the theme, slate greys for structure, the SocialCastly indigo/violet brand colour
+ * (#4F46E5 -> #7C3AED, as before blue-slate) for actions and accents.
  * No gradients, glows or purple. Red is only for errors; green/amber only for small status pills.
  * tailwind.config.js maps its colour names onto these variables.
  * The Create post preview keeps the previous tokens (see preview-legacy.css).
@@ -55,23 +54,24 @@
   --secondary: #475569;
   --muted: #64748B;
   --subtle: #F8FAFC;
-  --active: #EFF6FF;
-  --activeText: #1D4ED8;
-  --link: #2563EB;
+  --active: #EEF2FF;
+  --activeText: #4338CA;
+  --link: #4F46E5;
   --scrim: rgba(15, 23, 42, 0.4);
-  /* Accent: solid blue-slate (fix19). No gradient token: primary buttons are flat --primary. */
-  --primary: #2563EB;
-  --primary-hover: #1D4ED8;
-  --primary-active: #1E40AF;
-  --primary-2: #2563EB;
+  /* Accent: the SocialCastly brand colour used before blue-slate (indigo -> violet). */
+  --primary: #4F46E5;
+  --primary-hover: #4338CA;
+  --primary-2: #7C3AED;
+  --grad: linear-gradient(135deg, #4F46E5, #7C3AED);
+  --grad-hover: linear-gradient(135deg, #4338CA, #6D28D9);
   --on-primary: #FFFFFF;
-  --focus: #2563EB;
-  --focus-ring: rgba(37, 99, 235, .25);
-  --primary-soft: #EFF6FF;
-  --primary-soft-border: #DBEAFE;
-  --primary-soft-text: #1D4ED8;
-  --chart: #2563EB;
-  --chart-soft: #BFDBFE;
+  --focus: #4F46E5;
+  --focus-ring: rgba(79, 70, 229, .25);
+  --primary-soft: #EEF2FF;
+  --primary-soft-border: #E0E7FF;
+  --primary-soft-text: #4338CA;
+  --chart: #4F46E5;
+  --chart-soft: #C7D2FE;
   --chart-prev: #94A3B8;
   --success: #15803D;
   --success-soft: #F0FDF4;
@@ -91,19 +91,19 @@
   --side-line: #E2E8F0;
   --side-text: #475569;
   --side-hi: #0F172A;
-  --side-on: #EFF6FF;
-  --side-on-text: #1D4ED8;
-  --side-on-icon: #2563EB;
+  --side-on: #EEF2FF;
+  --side-on-text: #4338CA;
+  --side-on-icon: #4F46E5;
   --side-hover: #F1F5F9;
   --side-label: #64748B;
   --side-badge: #F1F5F9;
   --side-warn: #DC2626;
   /* Best-times heatmap scale. */
   --h0: #F1F5F9;
-  --h1: #DBEAFE;
-  --h2: #BFDBFE;
-  --h3: #60A5FA;
-  --h4: #2563EB;
+  --h1: #E0E7FF;
+  --h2: #C7D2FE;
+  --h3: #818CF8;
+  --h4: #4F46E5;
   /* Network colours: only for network data (charts, legends, glyphs). */
   --ch-x: #111827;
   --ch-linkedin: #0A66C2;
@@ -134,22 +134,18 @@
   --secondary: #CBD5E1;
   --muted: #94A3B8;
   --subtle: #131C31;
-  --active: rgba(37, 99, 235, 0.22);
-  --activeText: #BFDBFE;
-  --link: #60A5FA;
+  --active: rgba(79, 70, 229, 0.22);
+  --activeText: #C7D2FE;
+  --link: #818CF8;
   --scrim: rgba(0, 0, 0, 0.6);
-  /* Same blue in dark; hover goes lighter (fix19). */
-  --primary: #2563EB;
-  --primary-hover: #3B82F6;
-  --primary-active: #1E40AF;
-  --primary-2: #2563EB;
-  --focus: #3B82F6;
-  --focus-ring: rgba(59, 130, 246, .35);
-  --primary-soft: rgba(37,99,235,.20);
-  --primary-soft-border: rgba(59,130,246,.35);
-  --primary-soft-text: #BFDBFE;
-  --chart: #60A5FA;
-  --chart-soft: #1E3A8A;
+  --primary-hover: #4338CA;
+  --focus: #6366F1;
+  --focus-ring: rgba(99, 102, 241, .35);
+  --primary-soft: rgba(79,70,229,.20);
+  --primary-soft-border: rgba(99,102,241,.35);
+  --primary-soft-text: #C7D2FE;
+  --chart: #818CF8;
+  --chart-soft: #312E81;
   --chart-prev: #475569;
   --success: #86EFAC;
   --success-soft: rgba(34,197,94,.12);
@@ -167,18 +163,18 @@
   --side-line: #1E293B;
   --side-text: #94A3B8;
   --side-hi: #F8FAFC;
-  --side-on: rgba(37, 99, 235, 0.22);
+  --side-on: rgba(79, 70, 229, 0.22);
   --side-on-text: #FFFFFF;
-  --side-on-icon: #93C5FD;
+  --side-on-icon: #A5B4FC;
   --side-hover: #172033;
   --side-label: #64748B;
   --side-badge: #1E293B;
   --side-warn: #FCA5A5;
   --h0: #131C31;
-  --h1: #172554;
-  --h2: #1E3A8A;
-  --h3: #2563EB;
-  --h4: #60A5FA;
+  --h1: #1E1B4B;
+  --h2: #312E81;
+  --h3: #4F46E5;
+  --h4: #818CF8;
   --ch-x: #E5E7EB;
   --ch-linkedin: #3D8EC9;
   --ch-instagram: #E85A8C;

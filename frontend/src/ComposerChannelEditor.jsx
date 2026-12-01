@@ -846,7 +846,7 @@ export default function ComposerChannelEditor({
               const platformId = typeof account.platform === "string" ? account.platform : "";
               const channel = CHANNEL_UI[platformId] || {
                 label: platformId || "Social channel",
-                brand: "#2563EB",
+                brand: "#6366f1",
                 mark: "•",
               };
               const inheritsUniversalCaption = safeUniversalCaptionChoices[account.id] !== false;
@@ -935,7 +935,7 @@ export default function ComposerChannelEditor({
                       />
                       <span
                         aria-hidden="true"
-                        className="absolute inset-0 rounded-full bg-slate-300 transition-colors duration-200 peer-checked:bg-blue-600 peer-focus-visible:ring-4 peer-focus-visible:ring-indigo-500/20 dark:bg-slate-600"
+                        className="absolute inset-0 rounded-full bg-slate-300 transition-colors duration-200 peer-checked:bg-gradient-to-r peer-checked:from-indigo-600 peer-checked:to-purple-600 peer-focus-visible:ring-4 peer-focus-visible:ring-indigo-500/20 dark:bg-slate-600"
                       />
                       <span
                         aria-hidden="true"
@@ -1068,7 +1068,7 @@ export default function ComposerChannelEditor({
                         />
                         <span
                           aria-hidden="true"
-                          className="absolute inset-0 rounded-full bg-slate-300 transition-colors duration-200 peer-checked:bg-blue-600 peer-focus-visible:ring-4 peer-focus-visible:ring-indigo-500/20 dark:bg-slate-600"
+                          className="absolute inset-0 rounded-full bg-slate-300 transition-colors duration-200 peer-checked:bg-gradient-to-r peer-checked:from-indigo-600 peer-checked:to-purple-600 peer-focus-visible:ring-4 peer-focus-visible:ring-indigo-500/20 dark:bg-slate-600"
                         />
                         <span
                           aria-hidden="true"

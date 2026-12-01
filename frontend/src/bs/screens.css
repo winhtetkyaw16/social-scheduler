@@ -17,9 +17,12 @@
 .scd .bs-segbar i { display: block; height: 100%; }
 
 /* account overview panel */
-.ap-scrim { position: fixed; inset: 0; z-index: 70; background: var(--scrim); display: flex; align-items: flex-start; justify-content: center; padding: 16px 24px 16px calc(var(--sidebar-w) + 24px); overflow-y: auto; }
+/* Account overview: the panel fits inside the window; the header and tab bar stay put and only
+   .ap-body scrolls (all four tabs). */
+.ap-scrim { position: fixed; inset: 0; z-index: 70; background: var(--scrim); display: flex; align-items: flex-start; justify-content: center; padding: 16px 24px 16px calc(var(--sidebar-w) + 24px); overflow: hidden; }
 @media (max-width: 1023px) { .ap-scrim { padding: 8px; } }
-.scd .ap { width: 100%; max-width: 1080px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-md); display: flex; flex-direction: column; min-height: 0; }
+.scd .ap { width: 100%; max-width: 1080px; max-height: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-md); display: flex; flex-direction: column; min-height: 0; }
+.scd .ap-head, .scd .ap-tabs { flex: none; }
 .scd .ap-head { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; }
 .scd .ap-sw { position: relative; }
 .scd .ap-sw-btn { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); min-width: 240px; text-align: left; box-shadow: var(--shadow-sm); }
@@ -40,7 +43,7 @@
 .scd .ap-tabs button { height: 40px; padding: 0 8px; display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-weight: 500; font-size: 14px; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .scd .ap-tabs button.on { color: var(--text); border-bottom-color: var(--primary); }
 .scd .ap-unread { font-size: 12px; line-height: 16px; padding: 0 5px; border-radius: 4px; background: var(--primary); color: #fff; font-weight: 500; }
-.scd .ap-body { padding: 16px; }
+.scd .ap-body { padding: 16px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 0 0 8px 8px; }
 .scd .ap-grid { display: flex; flex-direction: column; gap: 16px; }
 .scd .ap-id { display: flex; align-items: center; gap: 16px; padding: 16px 20px; }
 .scd .ap-name { font-size: 20px; line-height: 28px; font-weight: 600; }

@@ -29,6 +29,8 @@ import {
 import lockupLight from "../assets/brand/socialcastly-lockup-light.png";
 import lockupDark from "../assets/brand/socialcastly-lockup-dark.png";
 import brandMark from "../assets/brand/socialcastly-mark-256.png";
+// Dark-mode sidebar mark (lighter); mark-256 stays as-is for the Create post preview.
+import brandMarkDark from "../assets/brand/socialcastly-mark-dark-256.png";
 import { Avatar, IdAvatar } from "../sc/ui.jsx";
 import {
   ACCOUNT_MENU_ITEMS,
@@ -283,7 +285,10 @@ export function AppSidebar(props) {
       {/* Same height as the top bar so the logo lines up with it. */}
       <div className="snav-brand">
         {collapsed ? (
-          <img className="snav-mark" src={brandMark} alt="SocialCastly" width={28} height={28} />
+          <>
+            <img className="snav-mark logo-light" src={brandMark} alt="SocialCastly" width={28} height={28} />
+            <img className="snav-mark logo-dark" src={brandMarkDark} alt="SocialCastly" width={28} height={28} />
+          </>
         ) : (
           <BrandLockup />
         )}

@@ -1,7 +1,9 @@
 // Row menu and delete confirmation for a scheduled or published post.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Ch, IdAvatar } from "./ui.jsx";
+import { Ch } from "./ui.jsx";
+import { ConfirmDialog, ConfirmPreview } from "../bs/ConfirmDialog.jsx";
+import { CONFIRM_COPY } from "../bs/confirmCopy.js";
 import {
   NETWORK_NAMES,
   networkName,
@@ -193,33 +195,10 @@ function previewTime(v) {
 export function DeletePostModal({ post, account, request, onClose, onDeleted, onRemoteFailed }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const cancelRef = useRef(null);
   const network = networkName(post, account);
   const remote = willRemoteDelete(post);
-  useEffect(() => {
-    const prev = document.activeElement;
-    const timer = setTimeout(() => cancelRef.current?.focus(), 0);
-    return () => {
-      clearTimeout(timer);
-      try {
-        prev?.focus?.({ preventScroll: true });
-      } catch {
-        /* detached */
-      }
-    };
-  }, []);
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === "Escape" && !busy) {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [busy, onClose]);
   async function confirm() {
-    if (publishedDeleteController.isBusy(post.id)) return;
+    if (busy || publishedDeleteController.isBusy(post.id)) return;
     setBusy(true);
     setError("");
     const result = await publishedDeleteController.run(request, post);
@@ -242,79 +221,32 @@ export function DeletePostModal({ post, account, request, onClose, onDeleted, on
   }
   const when = post.published_at || post.scheduled_at || post.created_at;
   const platform = account?.platform || post.preview_platform;
-  return createPortal(
-    <div className="scd">
-      <div
-        className="modal-wrap sc-del-wrap"
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget && !busy) onClose();
-        }}
-      >
-        <div
-          className="modal sc-del-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="sc-del-title"
-          aria-describedby="sc-del-text"
-        >
-          <div className="sc-del-body">
-            <div className="sc-del-title-row">
-              <h2 id="sc-del-title">Delete this post?</h2>
-              <button
-                type="button"
-                className="pp-x"
-                aria-label="Close"
-                disabled={busy}
-                onClick={onClose}
-              >
-                ×
-              </button>
-            </div>
-            <p id="sc-del-text" className="sm muted">
-              {deleteModalBody(post, network)}
-            </p>
-            <div className="row sc-del-preview">
-              <span className="with-ch">
-                <IdAvatar account={account} size={32} />
-                {!account && platform && <Ch platform={platform} size="sm" />}
-              </span>
-              <div className="grow" style={{ minWidth: 0 }}>
-                <div className="sc-del-who">
-                  <b>{account?.account_name || post.preview_account_name || network}</b>
-                  <span className="xs subtle">{previewTime(when)}</span>
-                </div>
-                <div className="sm sc-clamp1">{post.content || "Untitled post"}</div>
-              </div>
-            </div>
-            {error && (
-              <div role="alert" className="alert error sm" style={{ marginTop: 6 }}>
-                <span className="grow">{error}</span>
-              </div>
-            )}
-          </div>
-          <div className="row sc-del-foot">
-            <button
-              ref={cancelRef}
-              type="button"
-              className="btn btn-secondary"
-              disabled={busy}
-              onClick={onClose}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
-              disabled={busy}
-              onClick={() => void confirm()}
-            >
-              {busy ? "Deleting" : "Delete"}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>,
-    document.body,
+  const media = Array.isArray(post.media_urls) ? post.media_urls[0] : "";
+  const thumb = media && !/\.(mp4|mov|webm|m4v|ogv)(\?|$)/i.test(media) ? media : "";
+  return (
+    <ConfirmDialog
+      title={CONFIRM_COPY.deletePost.title}
+      body={deleteModalBody(post, network)}
+      confirmLabel={CONFIRM_COPY.deletePost.confirm}
+      busyLabel={CONFIRM_COPY.deletePost.busy}
+      busy={busy}
+      error={error}
+      onCancel={() => !busy && onClose()}
+      onConfirm={() => void confirm()}
+    >
+      <ConfirmPreview
+        thumb={thumb}
+        meta={
+          <>
+            {platform && <Ch platform={platform} size="sm" />}
+            <b>{account?.account_name || post.preview_account_name || network}</b>
+            <span>· {previewTime(when)}</span>
+          </>
+        }
+        text={post.content}
+        empty={CONFIRM_COPY.deletePost.empty}
+      />
+    </ConfirmDialog>
   );
 }
 

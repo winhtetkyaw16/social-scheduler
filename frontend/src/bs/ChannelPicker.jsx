@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Plus, Search, Settings2, Trash2, X } from "lucide-react";
 import ModalPortal from "../ModalPortal.jsx";
 import useBodyScrollLock from "../useBodyScrollLock.js";
+import { ConfirmDialog } from "./ConfirmDialog.jsx";
+import { deleteGroupCopy } from "./confirmCopy.js";
 import { IdAvatar, accountDisplayName, accountHandle } from "../sc/ui.jsx";
 import { networkLabel } from "../accountCaptions.js";
 import { loadGroups, matchingGroup, saveGroups, togglesFor, upsertGroup } from "./channelGroups.js";
@@ -36,6 +38,7 @@ export function GroupDialog({ accounts, groups, initial, onClose, onSave, onDele
   const [name, setName] = useState(initial?.group?.name || "");
   const [ids, setIds] = useState(initial?.group?.accountIds || initial?.ids || []);
   const [error, setError] = useState("");
+  const [askDelete, setAskDelete] = useState(null);
   const input = useRef(null);
   useEffect(() => {
     if (mode !== "manage") input.current?.focus();
@@ -61,6 +64,23 @@ export function GroupDialog({ accounts, groups, initial, onClose, onSave, onDele
               <X size={16} />
             </button>
           </div>
+          {askDelete &&
+            (() => {
+              const copy = deleteGroupCopy(askDelete.name, askDelete.accountIds.length);
+              return (
+                <ConfirmDialog
+                  title={copy.title}
+                  body={copy.body}
+                  confirmLabel={copy.confirm}
+                  busyLabel={copy.busy}
+                  onCancel={() => setAskDelete(null)}
+                  onConfirm={() => {
+                    onDelete(askDelete.id);
+                    setAskDelete(null);
+                  }}
+                />
+              );
+            })()}
           {mode === "manage" ? (
             <div className="cp-mb">
               {groups.length ? (
@@ -87,7 +107,7 @@ export function GroupDialog({ accounts, groups, initial, onClose, onSave, onDele
                       >
                         Edit
                       </button>
-                      <button type="button" className="bs-ibtn" aria-label={`Delete ${g.name}`} onClick={() => onDelete(g.id)}>
+                      <button type="button" className="bs-ibtn" aria-label={`Delete ${g.name}`} onClick={() => setAskDelete(g)}>
                         <Trash2 size={14} />
                       </button>
                     </div>

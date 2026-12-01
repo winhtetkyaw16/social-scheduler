@@ -59,6 +59,8 @@ import {
 import { menuPlacement } from "./menuPlacement.js";
 import { modalLayerClass } from "./modalLayer.js";
 import ChannelFilter from "./bs/ChannelFilter.jsx";
+import { ConfirmDialog, ConfirmPreview, MiniToast } from "./bs/ConfirmDialog.jsx";
+import { CONFIRM_COPY } from "./bs/confirmCopy.js";
 import { ChannelTile } from "./sc/ui.jsx";
 import { NETWORK_LABEL } from "./bs/networks.js";
 import { zoneName } from "./sc/PublishBar.jsx";
@@ -1053,6 +1055,9 @@ function DraftsView({
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [confirmDraft, setConfirmDraft] = useState(null);
+  const [confirmError, setConfirmError] = useState("");
+  const [toast, setToast] = useState("");
   const [scheduleFor, setScheduleFor] = useState(null);
   const [scheduleValue, setScheduleValue] = useState("");
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -1110,19 +1115,27 @@ function DraftsView({
     }
   }
 
+  function askRemoveDraft(draft) {
+    setConfirmError("");
+    setConfirmDraft(draft);
+  }
+
   async function removeDraft(id) {
-    if (!window.confirm("Delete this draft permanently?")) return;
+    if (busyId) return;
     setBusyId(id);
     setError("");
+    setConfirmError("");
     try {
       if (String(id).startsWith("local-")) onRemoveLocalDraft?.(id);
       else {
         await request(`/publish/drafts/${id}`, { method: "DELETE" });
         await refresh();
       }
-      setNotice("Draft deleted.");
+      setConfirmDraft(null);
+      setNotice("");
+      setToast(CONFIRM_COPY.deleteDraft.done);
     } catch (e) {
-      setError(e.message);
+      setConfirmError(e.message || "Could not delete this draft.");
     } finally {
       setBusyId("");
     }
@@ -1272,6 +1285,25 @@ function DraftsView({
         </div>
       )}
       {notice && <div className="alert info sm">{notice}</div>}
+      {confirmDraft && (
+        <ConfirmDialog
+          title={CONFIRM_COPY.deleteDraft.title}
+          body={CONFIRM_COPY.deleteDraft.body}
+          confirmLabel={CONFIRM_COPY.deleteDraft.confirm}
+          busyLabel={CONFIRM_COPY.deleteDraft.busy}
+          busy={busyId === confirmDraft.id}
+          error={confirmError}
+          onCancel={() => setConfirmDraft(null)}
+          onConfirm={() => void removeDraft(confirmDraft.id)}
+        >
+          <ConfirmPreview
+            thumb={confirmDraft.media_urls?.[0] || ""}
+            text={confirmDraft.content}
+            empty={CONFIRM_COPY.deleteDraft.empty}
+          />
+        </ConfirmDialog>
+      )}
+      <MiniToast text={toast} onDone={() => setToast("")} />
       {loading ? (
         <div className="grid g3">
           {[0, 1, 2].map((i) => (
@@ -1340,7 +1372,7 @@ function DraftsView({
                       disabled={!!busyId}
                       canQueue={!localOnly}
                       onQueue={() => void addToQueue(draft)}
-                      onDelete={() => void removeDraft(draft.id)}
+                      onDelete={() => askRemoveDraft(draft)}
                     />
                   </div>
                 </div>
@@ -3024,32 +3056,6 @@ function postNetwork(post, accounts) {
   const platform = String(account?.platform || post?.preview_platform || "").toLowerCase();
   return NETWORK_LABELS[platform] || account?.platform || "the network";
 }
-/** Inline delete confirmation (title, one line, Cancel, red Delete). Uses DELETE /posts/:id (remote-first when published). */
-function DeleteConfirm({ post, network, busy, onCancel, onConfirm }) {
-  return (
-    <div className="pp-confirm" role="group" aria-labelledby={`pp-del-${post.id}`}>
-      <b className="sm" id={`pp-del-${post.id}`}>
-        Delete this post?
-      </b>
-      <p className="sm muted">{deleteCopy(post, network)}</p>
-      <div className="row" style={{ gap: 6, justifyContent: "flex-end", marginTop: 4 }}>
-        <button
-          type="button"
-          className="btn btn-sm btn-secondary"
-          disabled={busy}
-          onClick={onCancel}
-          autoFocus
-        >
-          Cancel
-        </button>
-        <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={onConfirm}>
-          {busy && <LoaderCircle size={13} className="animate-spin" />}Delete
-        </button>
-      </div>
-    </div>
-  );
-}
-
 const POPOVER_GAP = 12;
 
 function popTime(value) {
@@ -3229,15 +3235,12 @@ function PostPopover({
         setMenuOpen(false);
         return;
       }
-      if (confirmDelete) {
-        setConfirmDelete(false);
-        return;
-      }
+      if (confirmDelete) return; // the confirm dialog owns Esc
       if (inline) return; // day popover owns Esc
       onClose();
     }
     function onDown(e) {
-      if (inline || busy || !popRef.current || popRef.current.contains(e.target)) return;
+      if (inline || busy || confirmDelete || !popRef.current || popRef.current.contains(e.target)) return;
       if (anchor && anchor.contains(e.target)) return;
       if (mobile) return; // backdrop handles it
       onClose();
@@ -3445,15 +3448,29 @@ function PostPopover({
           <span className="grow">{error}</span>
         </div>
       )}
-      {confirmDelete ? (
-        <DeleteConfirm
-          post={current}
-          network={network}
+      {confirmDelete && (
+        <ConfirmDialog
+          title={CONFIRM_COPY.deletePost.title}
+          body={deleteCopy(current, network)}
+          confirmLabel={CONFIRM_COPY.deletePost.confirm}
+          busyLabel={CONFIRM_COPY.deletePost.busy}
           busy={busy === "delete"}
-          onCancel={() => setConfirmDelete(false)}
+          error={error}
+          onCancel={() => {
+            setConfirmDelete(false);
+            setError("");
+          }}
           onConfirm={() => void remove()}
-        />
-      ) : (
+        >
+          <ConfirmPreview
+            thumb={isVideo ? "" : mediaUrl || ""}
+            meta={channelName}
+            text={current.content}
+            empty={CONFIRM_COPY.deletePost.empty}
+          />
+        </ConfirmDialog>
+      )}
+      {(
         <div className="pp-foot">
           <span className="xs subtle">ID {String(current.id || "").slice(0, 8)}</span>
           <div className="row" style={{ gap: 6, position: "relative" }}>

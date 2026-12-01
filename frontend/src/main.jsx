@@ -33,6 +33,8 @@ import Landing from "./Landing.jsx";
 import ComposerV2 from "./ComposerV2.jsx";
 import useBodyScrollLock from "./useBodyScrollLock.js";
 import { cleanFbHash } from "./scrollLock.js";
+import { ConfirmDialog, ConfirmPreview } from "./bs/ConfirmDialog.jsx";
+import { CONFIRM_COPY } from "./bs/confirmCopy.js";
 
 if (typeof window !== "undefined") cleanFbHash(window.location, window.history);
 import ModalPortal from "./ModalPortal.jsx";
@@ -1554,6 +1556,7 @@ function App() {
   const [formatOverridesByAccount, setFormatOverridesByAccount] = useState({});
   const [platformSettingsByAccount, setPlatformSettingsByAccount] = useState({});
   const [caption, setCaption] = useState("");
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [captionMode, setCaptionMode] = useState("universal");
   const [captionsByAccount, setCaptionsByAccount] = useState({});
   const [captionsByNetwork, setCaptionsByNetwork] = useState({});
@@ -2336,6 +2339,23 @@ function App() {
     detailFromPosts.current = false;
     setDetailPostId("");
   }
+  function discardComposer() {
+    setCaption("");
+    setCaptionsByAccount({});
+    setCaptionsByNetwork({});
+    setUseUniversalCaptionByAccount({});
+    setCaptionMode("universal");
+    setTitle("");
+    setFiles([]);
+    setLibraryMediaUrls([]);
+    setChannelFiles({});
+    setChannelMediaUrlsByAccount({});
+    setMediaSelectionByAccount({});
+    setCropOkByAccount({});
+    setIgCropByAccount({});
+    setEditingDraftId("");
+  }
+
   function goToTab(rawTab, opts) {
     let tab = rawTab === "publish" ? "calendar" : rawTab === "insights" ? "analytics" : rawTab;
     // Drafts lives under Queue now (Queue > Drafts tab).
@@ -3604,25 +3624,11 @@ function App() {
                     request={authenticatedFetch}
                     onSetupQueue={() => goToTab("queue")}
                     onDiscard={() => {
-                      if (
-                        (caption || files.length || libraryMediaUrls.length) &&
-                        !window.confirm("Discard this post?")
-                      )
+                      if (caption || files.length || libraryMediaUrls.length) {
+                        setConfirmDiscard(true);
                         return;
-                      setCaption("");
-                      setCaptionsByAccount({});
-                      setCaptionsByNetwork({});
-                      setUseUniversalCaptionByAccount({});
-                      setCaptionMode("universal");
-                      setTitle("");
-                      setFiles([]);
-                      setLibraryMediaUrls([]);
-                      setChannelFiles({});
-                      setChannelMediaUrlsByAccount({});
-                      setMediaSelectionByAccount({});
-                      setCropOkByAccount({});
-                      setIgCropByAccount({});
-                      setEditingDraftId("");
+                      }
+                      discardComposer();
                     }}
                     previewId={previewId}
                     setPreviewId={setPreviewId}
@@ -3633,6 +3639,27 @@ function App() {
           </div>
         </div>
       </div>
+      {confirmDiscard && (
+        <ConfirmDialog
+          title={CONFIRM_COPY.discardPost.title}
+          body={CONFIRM_COPY.discardPost.body}
+          confirmLabel={CONFIRM_COPY.discardPost.confirm}
+          busyLabel={CONFIRM_COPY.discardPost.busy}
+          cancelLabel={CONFIRM_COPY.discardPost.cancel}
+          onCancel={() => setConfirmDiscard(false)}
+          onConfirm={() => {
+            setConfirmDiscard(false);
+            discardComposer();
+          }}
+        >
+          <ConfirmPreview
+            thumb={libraryMediaUrls[0] || ""}
+            tileLabel={files.length ? `${files.length} file${files.length === 1 ? "" : "s"}` : "Text only"}
+            text={caption}
+            empty="No caption yet"
+          />
+        </ConfirmDialog>
+      )}
       <AppMenu open={moreOpen} onClose={closeNav} {...navProps} />
       <QuickStudioDialog
         tool={quickTool}

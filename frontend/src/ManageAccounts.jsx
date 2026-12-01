@@ -41,6 +41,8 @@ import {
   X as XIcon,
 } from "lucide-react";
 import { GroupDialog } from "./bs/ChannelPicker.jsx";
+import { ConfirmDialog, ConfirmPreview } from "./bs/ConfirmDialog.jsx";
+import { removeChannelCopy, deleteGroupCopy } from "./bs/confirmCopy.js";
 import { loadGroups, saveGroups, upsertGroup } from "./bs/channelGroups.js";
 
 const TYPE_HINTS = {
@@ -620,6 +622,7 @@ export default function ManageAccounts({
   const [error, setError] = useState("");
   const [groups, setGroups] = useState(() => loadGroups(accounts));
   const [groupDialog, setGroupDialog] = useState(null);
+  const [confirmAsk, setConfirmAsk] = useState(null);
   useEffect(() => setGroups(loadGroups(accounts)), [accounts]);
   const channelById = useMemo(
     () => Object.fromEntries(channels.map((channel) => [channel.id, channel])),
@@ -830,7 +833,7 @@ export default function ManageAccounts({
                             { label: "Disconnect", icon: Unplug, onSelect: () => void run(account.id, "disconnect") },
                           ]
                         : [{ label: "Reconnect", icon: RefreshCw, onSelect: () => void run(account.id, "reconnect") }]),
-                      { label: "Remove", icon: Trash2, danger: true, onSelect: () => void run(account.id, "remove") },
+                      { label: "Remove", icon: Trash2, danger: true, onSelect: () => setConfirmAsk({ kind: "remove", account }) },
                     ];
                     const bad = account.is_active && cls === "b-error";
                     return (
@@ -906,7 +909,7 @@ export default function ManageAccounts({
                     <AccountRowMenu
                       items={[
                         { label: "Edit", icon: Pencil, onSelect: () => setGroupDialog({ mode: "edit", group: g, n: Date.now() }) },
-                        { label: "Delete", icon: Trash2, danger: true, onSelect: () => persistGroups(groups.filter((x) => x.id !== g.id)) },
+                        { label: "Delete", icon: Trash2, danger: true, onSelect: () => setConfirmAsk({ kind: "group", group: g, count: members.length }) },
                       ]}
                     />
                   </div>
@@ -944,6 +947,46 @@ export default function ManageAccounts({
           </div>
         </div>
       </div>
+      {confirmAsk?.kind === "remove" &&
+        (() => {
+          const acc = confirmAsk.account;
+          const copy = removeChannelCopy(acc.account_name, networkLabel(acc.platform));
+          return (
+            <ConfirmDialog
+              title={copy.title}
+              body={copy.body}
+              confirmLabel={copy.confirm}
+              busyLabel={copy.busy}
+              busy={busyId === acc.id}
+              onCancel={() => setConfirmAsk(null)}
+              onConfirm={async () => {
+                await run(acc.id, "remove");
+                setConfirmAsk(null);
+              }}
+            >
+              <div className="cfd-preview">
+                <AccountIdentity account={acc} />
+              </div>
+            </ConfirmDialog>
+          );
+        })()}
+      {confirmAsk?.kind === "group" &&
+        (() => {
+          const copy = deleteGroupCopy(confirmAsk.group.name, confirmAsk.count);
+          return (
+            <ConfirmDialog
+              title={copy.title}
+              body={copy.body}
+              confirmLabel={copy.confirm}
+              busyLabel={copy.busy}
+              onCancel={() => setConfirmAsk(null)}
+              onConfirm={() => {
+                persistGroups(groups.filter((x) => x.id !== confirmAsk.group.id));
+                setConfirmAsk(null);
+              }}
+            />
+          );
+        })()}
       {groupDialog ? (
         <GroupDialog
           key={groupDialog.n}

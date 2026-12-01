@@ -1,7 +1,7 @@
 // Run with: node --test frontend/src/queueOrder.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupQueuePosts } from "./queueOrder.js";
+import { groupQueuePosts, QUEUE_TABS, queueSubtitle, queueTitle } from "./queueOrder.js";
 
 const at = (day, h) => new Date(2026, 10, day, h, 0, 0).toISOString();
 const posts = [
@@ -65,4 +65,30 @@ test("slotsByWeekday groups and sorts times", () => {
   assert.equal(out.length, 7);
   assert.deepEqual(out[0].times, ["09:00", "12:30"]);
   assert.deepEqual(out[5].times, []);
+});
+
+test("queue tabs stay Queue | Drafts | Sent | Couldn't post and Queue is the default", () => {
+  assert.deepEqual(QUEUE_TABS.map(([id]) => id), ["queue", "drafts", "sent", "failed"]);
+  assert.equal(QUEUE_TABS[3][1], "Couldn\u2019t post");
+  assert.equal(normalizeQueueTab(undefined), "queue");
+  assert.equal(normalizeQueueTab("published"), "sent");
+});
+
+test("the page title matches the selected tab label", () => {
+  assert.equal(queueTitle("queue"), "Queue");
+  assert.equal(queueTitle("drafts"), "Drafts");
+  assert.equal(queueTitle("sent"), "Sent");
+  assert.equal(queueTitle("failed"), "Couldn\u2019t post");
+  assert.equal(queueTitle("published"), "Sent");
+  assert.equal(queueTitle(undefined), "Queue");
+  for (const [id, label] of QUEUE_TABS) assert.equal(queueTitle(id), label);
+});
+
+test("the subtitle under the page title follows the selected tab", () => {
+  assert.equal(queueSubtitle("queue"), "Posts go out in order at your posting times.");
+  assert.equal(queueSubtitle("drafts"), "Drafts stay here until you schedule or delete them. Nothing here will publish.");
+  assert.equal(queueSubtitle("sent"), "Posts that have already gone out.");
+  assert.equal(queueSubtitle("failed"), "These posts didn\u2019t go out. Fix them or try again.");
+  assert.equal(queueSubtitle("published"), queueSubtitle("sent"));
+  for (const [id] of QUEUE_TABS) assert.ok(!queueSubtitle(id).includes("\n"));
 });

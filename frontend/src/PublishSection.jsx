@@ -50,6 +50,9 @@ import {
   QUEUE_TAB_STATUSES,
   normalizeQueueTab,
   orderKeyFor,
+  QUEUE_TABS,
+  queueSubtitle,
+  queueTitle,
   slotsByWeekday,
   withOpenSlots,
 } from "./queueOrder.js";
@@ -1174,7 +1177,7 @@ function DraftsView({
     <div className={`col${headTabs ? " q-drafts" : ""}`} style={{ gap: headTabs ? 16 : 24 }}>
       {headTabs ? (
         <>
-          <PageHead title="Queue" sub="Posts go out in order at your posting times.">
+          <PageHead title={queueTitle("drafts")} sub={queueSubtitle("drafts")}>
             {headTabs}
             <button
               type="button"
@@ -1187,7 +1190,6 @@ function DraftsView({
             </button>
           </PageHead>
           <div className="q-dbar">
-            <span className="xs muted">Drafts stay here until you schedule or delete them. Nothing here will publish.</span>
             <label className="sc-search-input" style={{ width: 240 }}>
               <Search size={16} aria-hidden="true" />
               <input
@@ -2144,12 +2146,7 @@ function QueueView({
 
   const tabsEl = (
     <div className="bs-seg q-tabs" role="tablist" aria-label="Queue views">
-      {[
-        ["queue", "Queue", tabCountsAll("queue")],
-        ["drafts", "Drafts", draftCount],
-        ["sent", "Sent", tabCountsAll("sent")],
-        ["failed", "Couldn’t post", tabCountsAll("failed")],
-      ].map(([id, label, n]) => (
+      {QUEUE_TABS.map(([id, label]) => [id, label, id === "drafts" ? draftCount : tabCountsAll(id)]).map(([id, label, n]) => (
         <button
           type="button"
           role="tab"
@@ -2186,7 +2183,7 @@ function QueueView({
           </button>
         </PageHead>
       ) : (
-        <PageHead title="Queue" sub="Posts go out in order at your posting times.">
+        <PageHead title={queueTitle(qTab)} sub={queueSubtitle(qTab)}>
           {tabsEl}
           <button type="button" className="btn btn-primary" onClick={() => onCreatePost?.()}>
             <Plus size={16} />

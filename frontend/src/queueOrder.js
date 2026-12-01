@@ -36,7 +36,28 @@ export function groupQueuePosts(posts, tab) {
   return [...groups.entries()].sort((a, b) => dir * a[0].localeCompare(b[0]));
 }
 
-// Blue-slate Queue tabs: Queue | Drafts | Sent | Couldn't post.
+// Blue-slate Queue tabs, left to right: Queue | Drafts | Sent | Couldn't post (Queue is the default).
+export const QUEUE_TABS = [
+  ["queue", "Queue"],
+  ["drafts", "Drafts"],
+  ["sent", "Sent"],
+  ["failed", "Couldn\u2019t post"],
+];
+// Page title per tab: the same words as the tab label.
+export function queueTitle(tab) {
+  const id = normalizeQueueTab(tab);
+  return QUEUE_TABS.find(([key]) => key === id)[1];
+}
+// One-line subtitle under the page title, per tab.
+export const QUEUE_TAB_SUBTITLES = {
+  queue: "Posts go out in order at your posting times.",
+  drafts: "Drafts stay here until you schedule or delete them. Nothing here will publish.",
+  sent: "Posts that have already gone out.",
+  failed: "These posts didn\u2019t go out. Fix them or try again.",
+};
+export function queueSubtitle(tab) {
+  return QUEUE_TAB_SUBTITLES[normalizeQueueTab(tab)];
+}
 export const QUEUE_TAB_STATUSES = {
   queue: ["scheduled", "queued", "publishing"],
   sent: ["published"],

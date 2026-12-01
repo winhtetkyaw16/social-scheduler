@@ -4,8 +4,11 @@ import { NETWORK_LABEL } from "./networks.js";
 // Network order in the dropdown; anything else follows in the order it was given.
 export const CHANNEL_FILTER_ORDER = ["instagram", "facebook", "linkedin", "tiktok", "youtube", "threads", "x", "pinterest"];
 
-/** [{ value: "all", label: "All channels" }, { value: "instagram", label: "Instagram" }, ...] */
-export function channelFilterOptions(platforms = []) {
+/**
+ * [{ value: "all", label: "All channels" }, { value: "instagram", label: "Instagram" }, ...].
+ * includeAll: false drops the "All channels" row (for pickers that need one network).
+ */
+export function channelFilterOptions(platforms = [], { includeAll = true } = {}) {
   const seen = new Set();
   const list = [];
   for (const p of platforms || []) {
@@ -19,7 +22,8 @@ export function channelFilterOptions(platforms = []) {
     return i === -1 ? CHANNEL_FILTER_ORDER.length : i;
   };
   list.sort((a, b) => rank(a) - rank(b));
-  return [{ value: "all", label: "All channels" }, ...list.map((p) => ({ value: p, label: NETWORK_LABEL[p] || p }))];
+  const rows = list.map((p) => ({ value: p, label: NETWORK_LABEL[p] || p }));
+  return includeAll ? [{ value: "all", label: "All channels" }, ...rows] : rows;
 }
 
 /** Next highlighted row for a key press in the open list (wraps for arrows). Returns null for other keys. */

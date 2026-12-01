@@ -136,6 +136,7 @@
 .scd .cf-btn:hover { background: var(--surface-2); }
 .scd .cf-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .scd .cf-btn[aria-expanded="true"] { border-color: var(--text-3); }
+.scd .cf-btn.cf-sm { height: 28px; padding: 0 6px; gap: 6px; font-size: 12px; border-radius: 6px; }
 .scd .cf-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scd .cf-ico { width: 16px; height: 16px; flex: none; display: inline-grid; place-items: center; border-radius: 4px; }
 .scd .cf-ico .cht { display: block; }

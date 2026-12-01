@@ -219,23 +219,15 @@ function PublishFilterBar({
         ))}
       </select>
       {setPlatform && (
-        <select
-          aria-label="Channel"
+        <ChannelFilter
           value={platform}
-          onChange={(event) => {
-            setPlatform(event.target.value);
+          onChange={(next) => {
+            setPlatform(next);
             setAccountId("all");
           }}
-          className="select"
-          style={{ height: 32, width: "auto", fontSize: 13, textTransform: "capitalize" }}
-        >
-          <option value="all">All channels</option>
-          {platforms.map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </select>
+          platforms={platforms}
+          label="Channel"
+        />
       )}
       <select
         aria-label="Account"
@@ -2394,18 +2386,14 @@ function QueueView({
                 <h2>Posting times</h2>
                 <div className="row" style={{ gap: 12 }}>
                   {platforms.length > 1 ? (
-                    <select
-                      className="q-pick"
-                      aria-label="Channel"
+                    <ChannelFilter
                       value={platform}
-                      onChange={(event) => setPlatform(event.target.value)}
-                    >
-                      {platforms.map((item) => (
-                        <option key={item} value={item}>
-                          {NETWORK_LABEL[item] || meta(item).label}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={setPlatform}
+                      platforms={platforms}
+                      includeAll={false}
+                      size="sm"
+                      label="Posting times for"
+                    />
                   ) : null}
                   <button type="button" className="bs-link" onClick={() => setShowSettings(true)}>
                     Edit
@@ -2475,19 +2463,13 @@ function QueueView({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2>Posting slots</h2>
                 {platforms.length > 1 && (
-                  <select
-                    className="select"
-                    style={{ width: 160 }}
-                    aria-label="Channel"
+                  <ChannelFilter
                     value={platform}
-                    onChange={(event) => setPlatform(event.target.value)}
-                  >
-                    {platforms.map((item) => (
-                      <option key={item} value={item}>
-                        {meta(item).label}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setPlatform}
+                    platforms={platforms}
+                    includeAll={false}
+                    label="Posting slots for"
+                  />
                 )}
               </div>
               {platforms.length === 0 ? (

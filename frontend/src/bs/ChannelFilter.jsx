@@ -1,4 +1,5 @@
-// "All channels" filter: a custom dropdown with each network's logo (replaces the native <select>).
+// Channel dropdown with each network's logo (replaces native channel <select>s). Default shows an
+// "All channels" row; includeAll={false} is the one-network picker (e.g. Posting times). size="sm" is 28px.
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, LayoutGrid } from "lucide-react";
@@ -17,10 +18,18 @@ function OptionIcon({ value }) {
   );
 }
 
-export default function ChannelFilter({ value = "all", onChange, platforms = [], label = "Filter by channel" }) {
-  const options = useMemo(() => channelFilterOptions(platforms), [platforms]);
+export default function ChannelFilter({
+  value = "all",
+  onChange,
+  platforms = [],
+  label = "Filter by channel",
+  includeAll = true,
+  size = "md",
+  className = "",
+}) {
+  const options = useMemo(() => channelFilterOptions(platforms, { includeAll }), [platforms, includeAll]);
   const selectedIndex = Math.max(0, options.findIndex((o) => o.value === value));
-  const selected = options[selectedIndex];
+  const selected = options[selectedIndex] || { value: value || "all", label: "All channels" };
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(selectedIndex);
   const [pos, setPos] = useState(null);
@@ -127,7 +136,7 @@ export default function ChannelFilter({ value = "all", onChange, platforms = [],
       <button
         ref={btnRef}
         type="button"
-        className="db-filter cf-btn"
+        className={`db-filter cf-btn${size === "sm" ? " cf-sm" : ""}${className ? ` ${className}` : ""}`}
         aria-label={`${label}: ${selected.label}`}
         aria-haspopup="listbox"
         aria-expanded={open}

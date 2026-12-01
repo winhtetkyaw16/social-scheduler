@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Clock3, ChevronDown, LoaderCircle, Zap, CalendarDays, Globe, Lightbulb, Send, ListPlus, CalendarClock } from "lucide-react";
 import { DatePicker, TimePicker, TimeZonePicker } from "../bs/Pickers.jsx";
+import { scheduleButtonState } from "./scheduleButtonState.js";
 
 export const PUBLISH_MODES = [
   { id: "schedule", label: "Schedule", cta: "Schedule post" },
@@ -132,9 +133,14 @@ const MENU = [
 ];
 
 /** Primary split button in the Create post header. "Send for approval" is an action, the rest set the mode. */
-export function ScheduleButton({ mode, setMode, busy, blocked, blockHint, noSlots, onSubmit, onApproval }) {
+export function ScheduleButton({ mode, setMode, busy, blocked, blockHint, noSlots, channelCount, onSubmit, onApproval }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef(null);
+  // fix23: main action and chevron share one disabled state (incl. no channel selected).
+  const { disabled, reason } = scheduleButtonState({ busy, blocked, blockHint, mode, noSlots, channelCount });
+  useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
   useEffect(() => {
     if (!open) return undefined;
     const close = (e) => !wrap.current?.contains(e.target) && setOpen(false);
@@ -147,15 +153,15 @@ export function ScheduleButton({ mode, setMode, busy, blocked, blockHint, noSlot
     };
   }, [open]);
   const cta = PUBLISH_MODES.find((m) => m.id === mode)?.cta || "Schedule post";
-  const disabled = busy || blocked || (mode === "queue" && noSlots);
+  const title = reason || undefined;
   return (
-    <div className="sb-split" ref={wrap}>
+    <div className={`sb-split${disabled ? " is-disabled" : ""}`} ref={wrap} title={title}>
       <button
         type="button"
         className="btn btn-primary sb-main"
         disabled={disabled}
         aria-disabled={disabled}
-        title={blocked ? blockHint : mode === "queue" && noSlots ? "Set your posting times first" : undefined}
+        title={title}
         onClick={() => !disabled && onSubmit(mode)}
       >
         {busy ? <LoaderCircle size={15} className="animate-spin" /> : mode === "now" ? <Zap size={15} /> : mode === "queue" ? <ListPlus size={15} /> : <CalendarDays size={15} />}
@@ -168,12 +174,14 @@ export function ScheduleButton({ mode, setMode, busy, blocked, blockHint, noSlot
         aria-haspopup="menu"
         aria-expanded={open}
         data-bs="schedule-menu"
-        disabled={busy}
-        onClick={() => setOpen((o) => !o)}
+        disabled={disabled}
+        aria-disabled={disabled}
+        title={title}
+        onClick={() => !disabled && setOpen((o) => !o)}
       >
         <ChevronDown size={15} />
       </button>
-      {open ? (
+      {open && !disabled ? (
         <div className="sb-menu" role="menu">
           {MENU.map(({ id, label, hint, Icon }) => (
             <button

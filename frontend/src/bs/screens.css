@@ -312,6 +312,9 @@ html.dark .scd .cp-chip.on { background: rgba(79, 70, 229, .16); }
 .scd .sb-split { position: relative; display: inline-flex; }
 .scd .sb-split .sb-main { border-top-right-radius: 0; border-bottom-right-radius: 0; gap: 6px; }
 .scd .sb-split .sb-caret { border-top-left-radius: 0; border-bottom-left-radius: 0; padding: 0 8px; margin-left: 1px; }
+/* fix23: disabled split button = one faded unit (main + chevron), not clickable. */
+.scd .sb-split.is-disabled { cursor: not-allowed; }
+.scd .sb-split.is-disabled .sb-main, .scd .sb-split.is-disabled .sb-caret { opacity: .5; cursor: not-allowed; pointer-events: none; }
 .scd .sb-menu { position: absolute; top: 38px; right: 0; width: 260px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-md); z-index: 40; padding: 4px; }
 .scd .sb-menu button { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 6px; border: 0; background: none; text-align: left; color: var(--text); cursor: pointer; }
 .scd .sb-menu button svg { color: var(--text-3); margin-top: 2px; flex: none; }

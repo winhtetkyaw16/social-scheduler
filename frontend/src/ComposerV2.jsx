@@ -42,6 +42,7 @@ import {
 } from "./accountCaptions.js";
 import EmojiPicker from "./EmojiPicker.jsx";
 import PublishBar, { ScheduleButton, useNextQueueSlot } from "./sc/PublishBar.jsx";
+import { canSubmitPost } from "./sc/scheduleButtonState.js";
 import { mondayWeekday, postingTimesFor } from "./bs/pickerModel.js";
 import { toastStore } from "./bs/toastModel.js";
 import { createDragState, dropHint } from "./bs/dropZoneModel.js";
@@ -460,8 +461,10 @@ export default function ComposerV2(props) {
   }, [published, snaps]);
   // Specific media errors, always visible (not only under Review), grouped across accounts.
   const mediaErrors = useMemo(() => blockingGroups(mediaReport), [mediaReport]);
+  // fix23: same gate as the split button, so Enter / form submit can't post with zero channels.
+  const channelCount = (selectedAccounts || []).length;
   const guardedSubmit = (m) => {
-    if (block.blocked) return;
+    if (!canSubmitPost({ blocked: block.blocked, channelCount })) return;
     submit(m);
   };
 
@@ -561,6 +564,7 @@ export default function ComposerV2(props) {
             blocked={block.blocked}
             blockHint={block.hint}
             noSlots={publishMode === "queue" && queueSlot.none}
+            channelCount={channelCount}
             onSubmit={guardedSubmit}
             onApproval={() => (saveForApproval ? void saveForApproval() : void saveAsDraft())}
           />

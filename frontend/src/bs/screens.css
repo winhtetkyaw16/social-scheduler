@@ -808,3 +808,15 @@ html.dark .scd .ch-table tr.is-error td, .scd.dark .ch-table tr.is-error td { ba
   .scd .dd-dialog { max-width: calc(100vw - 16px); max-height: calc(100vh - 24px); }
   .scd .dd-foot .dd-new { width: 100%; justify-content: center; }
 }
+/* fix17: Create post composer card is one drop zone for media files */
+.scd .c2 .ed.is-drop { position: relative; }
+.scd .c2 .ed-drop { position: absolute; inset: 0; z-index: 5; pointer-events: none; border-radius: inherit; background: rgba(37, 99, 235, .06); outline: 1.5px dashed rgba(37, 99, 235, .7); outline-offset: -5px; display: grid; place-items: center; animation: ed-drop-in .12s ease-out; }
+.scd .c2 .ed.no-drop .ed-drop { background: rgba(148, 163, 184, .08); outline-color: #94A3B8; }
+.scd .c2 .ed-drop span { padding: 6px 12px; border-radius: 999px; background: #fff; color: #1D4ED8; border: 1px solid #BFDBFE; font-size: 13px; font-weight: 600; box-shadow: 0 2px 8px rgba(15, 23, 42, .08); }
+.scd .c2 .ed.no-drop .ed-drop span { color: #475569; border-color: #E2E8F0; }
+.dark .c2 .ed-drop, [data-theme=dark] .c2 .ed-drop { background: rgba(59, 130, 246, .10); outline-color: rgba(96, 165, 250, .75); }
+.dark .c2 .ed-drop span, [data-theme=dark] .c2 .ed-drop span { background: #0F172A; color: #BFDBFE; border-color: rgba(59, 130, 246, .45); box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+.dark .c2 .ed.no-drop .ed-drop, [data-theme=dark] .c2 .ed.no-drop .ed-drop { background: rgba(148, 163, 184, .06); outline-color: #64748B; }
+.dark .c2 .ed.no-drop .ed-drop span, [data-theme=dark] .c2 .ed.no-drop .ed-drop span { color: #CBD5E1; border-color: #334155; }
+@keyframes ed-drop-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .scd .c2 .ed-drop { animation: none; } }

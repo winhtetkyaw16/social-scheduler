@@ -44,6 +44,7 @@ import EmojiPicker from "./EmojiPicker.jsx";
 import PublishBar, { ScheduleButton, useNextQueueSlot } from "./sc/PublishBar.jsx";
 import { mondayWeekday, postingTimesFor } from "./bs/pickerModel.js";
 import { toastStore } from "./bs/toastModel.js";
+import { createDragState, dropHint } from "./bs/dropZoneModel.js";
 import ChannelPicker from "./bs/ChannelPicker.jsx";
 import useInsights from "./bs/useInsights.js";
 import { bestTimes } from "./bs/dashboardModel.js";
@@ -225,6 +226,37 @@ export default function ComposerV2(props) {
   const emojiBtn = useRef(null);
   const fileInput = useRef(null);
   const canAttachMedia = selectedAccounts.length > 0;
+  // fix17: the whole composer card (caption, media row, toolbar) accepts dropped files.
+  const [dropOn, setDropOn] = useState(false);
+  const dragState = useRef(null);
+  if (!dragState.current) dragState.current = createDragState(setDropOn);
+  useEffect(() => {
+    const reset = () => dragState.current.reset();
+    window.addEventListener("dragend", reset);
+    window.addEventListener("drop", reset);
+    return () => {
+      window.removeEventListener("dragend", reset);
+      window.removeEventListener("drop", reset);
+    };
+  }, []);
+  const dropZoneProps = {
+    onDragEnter: (e) => {
+      if (dragState.current.enter(e.dataTransfer)) e.preventDefault();
+    },
+    onDragOver: (e) => {
+      if (!dragState.current.over(e.dataTransfer)) return; // plain text: let the textarea take it
+      e.preventDefault();
+      e.dataTransfer.dropEffect = canAttachMedia ? "copy" : "none";
+    },
+    onDragLeave: (e) => {
+      dragState.current.leave(e.dataTransfer);
+    },
+    onDrop: (e) => {
+      if (!dragState.current.drop(e.dataTransfer)) return;
+      e.preventDefault();
+      addFiles(e.dataTransfer.files);
+    },
+  };
   const busy = saving || uploadBusy || loadingAccounts;
   const active = accounts.filter((a) => a.is_active);
   const groups = useMemo(() => groupByNetwork(selectedAccounts), [selectedAccounts]);
@@ -558,7 +590,12 @@ export default function ComposerV2(props) {
                 placeholder="Video title (YouTube / Shorts / Reels) — optional"
               />
             )}
-            <div className="ed">
+            <div className={`ed${dropOn ? " is-drop" : ""}${dropOn && !canAttachMedia ? " no-drop" : ""}`} data-bs="drop-zone" {...dropZoneProps}>
+              {dropOn && (
+                <div className="ed-drop" aria-hidden="true">
+                  <span>{dropHint(canAttachMedia)}</span>
+                </div>
+              )}
               {groups.length > 0 && (
                 <div className="ctabs" role="tablist" aria-label="Caption per network">
                   <a
@@ -845,16 +882,7 @@ export default function ComposerV2(props) {
                 })()
               ) : (
                 <>
-                  <div className="med"
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      e.dataTransfer.dropEffect = canAttachMedia ? "copy" : "none";
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      addFiles(e.dataTransfer.files);
-                    }}
-                  >
+                  <div className="med">
                     {files.map((f, i) => (
                       <Thumb
                         key={`${f.name}-${f.lastModified}-${i}`}

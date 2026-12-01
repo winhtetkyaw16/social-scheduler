@@ -56,6 +56,8 @@ import {
   slotsByWeekday,
   withOpenSlots,
 } from "./queueOrder.js";
+import { menuPlacement } from "./menuPlacement.js";
+import { modalLayerClass } from "./modalLayer.js";
 import { ChannelTile } from "./sc/ui.jsx";
 import { NETWORK_LABEL } from "./bs/networks.js";
 import { zoneName } from "./sc/PublishBar.jsx";
@@ -937,18 +939,60 @@ function MonthCalendar({
   );
 }
 
-// "⋯" menu on a draft card: Add to queue and Delete.
+// "⋯" menu on a draft card: Add to queue and Delete. Portaled to <body> with position:fixed so the
+// card's overflow:hidden and its neighbours never cover it; flips up / slides left near the edges.
+const DRAFT_MENU_W = 160;
 function DraftMenu({ busy, disabled, canQueue, onQueue, onDelete }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
+  const btnRef = useRef(null);
+  const menuRef = useRef(null);
+  React.useLayoutEffect(() => {
+    if (!open) {
+      setPos(null);
+      return undefined;
+    }
+    function place() {
+      const b = btnRef.current;
+      if (!b) return;
+      const h = menuRef.current?.offsetHeight || 80;
+      setPos(menuPlacement(b.getBoundingClientRect(), DRAFT_MENU_W, h, window.innerWidth, window.innerHeight));
+    }
+    place();
+    const onScroll = (e) => {
+      if (menuRef.current && menuRef.current.contains(e.target)) return;
+      setOpen(false);
+    };
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return undefined;
-    const close = () => setOpen(false);
-    window.addEventListener("click", close);
-    return () => window.removeEventListener("click", close);
+    const onDown = (e) => {
+      if (menuRef.current?.contains(e.target) || btnRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setOpen(false);
+      btnRef.current?.focus();
+    };
+    document.addEventListener("mousedown", onDown, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("mousedown", onDown, true);
+      window.removeEventListener("keydown", onKey, true);
+    };
   }, [open]);
   return (
     <div style={{ position: "relative" }}>
       <button
+        ref={btnRef}
         type="button"
         className="btn btn-ghost btn-sm btn-icon"
         aria-label="More actions"
@@ -962,38 +1006,55 @@ function DraftMenu({ busy, disabled, canQueue, onQueue, onDelete }) {
       >
         {busy ? <LoaderCircle size={16} className="animate-spin" /> : <MoreHorizontal size={16} />}
       </button>
-      {open && (
-        <div className="pp-menu" role="menu" style={{ top: 36, bottom: "auto" }}>
-          <a
-            role="menuitem"
-            href="#"
-            aria-disabled={!canQueue}
-            title={canQueue ? "Add to next queue slot" : "Save to workspace first"}
-            style={canQueue ? null : { opacity: 0.5, pointerEvents: "none" }}
-            onClick={(event) => {
-              event.preventDefault();
-              setOpen(false);
-              onQueue();
-            }}
-          >
-            <Timer size={15} />
-            Add to queue
-          </a>
-          <a
-            role="menuitem"
-            href="#"
-            className="danger"
-            onClick={(event) => {
-              event.preventDefault();
-              setOpen(false);
-              onDelete();
-            }}
-          >
-            <Trash2 size={15} />
-            Delete
-          </a>
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div className={modalLayerClass(document, "sc-row-menu-layer")}>
+            <div
+              ref={menuRef}
+              className="pp-menu sc-row-menu q-draft-menu"
+              role="menu"
+              aria-label="Draft actions"
+              style={{
+                position: "fixed",
+                width: DRAFT_MENU_W,
+                left: pos?.left ?? -9999,
+                top: pos?.top ?? 0,
+                visibility: pos ? "visible" : "hidden",
+              }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <a
+                role="menuitem"
+                href="#"
+                aria-disabled={!canQueue}
+                title={canQueue ? "Add to next queue slot" : "Save to workspace first"}
+                style={canQueue ? null : { opacity: 0.5, pointerEvents: "none" }}
+                onClick={(event) => {
+                  event.preventDefault();
+                  setOpen(false);
+                  onQueue();
+                }}
+              >
+                <Timer size={15} />
+                Add to queue
+              </a>
+              <a
+                role="menuitem"
+                href="#"
+                className="danger"
+                onClick={(event) => {
+                  event.preventDefault();
+                  setOpen(false);
+                  onDelete();
+                }}
+              >
+                <Trash2 size={15} />
+                Delete
+              </a>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

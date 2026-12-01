@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Avatar, ChannelTile } from "../sc/ui.jsx";
 import useBodyScrollLock from "../useBodyScrollLock.js";
+import { focusNoScroll, revealInScroller } from "../scrollLock.js";
 import { syncPostsAndRefresh } from "./syncRefresh.js";
 import { remotePostStatusLabel } from "../postStatus.js";
 import {
@@ -183,7 +184,8 @@ export default function PostDetailDrawer({
   const phone = tier === "phone";
 
   useEffect(() => {
-    selectedChipRef.current?.scrollIntoView({ inline: "nearest", block: "nearest" });
+    // Only scroll the chip row sideways; never let this scroll the page behind the panel (fix15).
+    revealInScroller(selectedChipRef.current);
   }, [selected, tab]);
 
   useEffect(() => {
@@ -285,7 +287,7 @@ export default function PostDetailDrawer({
   }, [commentsOn, tab, post]);
 
   useEffect(() => {
-    panelRef.current?.focus();
+    focusNoScroll(panelRef.current);
   }, [post?.id]);
 
   useEffect(() => {

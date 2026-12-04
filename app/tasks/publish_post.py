@@ -259,6 +259,7 @@ def publish_post_task(post_id: str, post_format: str | None = None) -> dict[str,
                 post.content,
                 post.media_urls,
                 format=chosen,
+                **({"video_title": meta["video_title"]} if meta.get("video_title") else {}),
                 **_ig_crop_kwargs(account.platform, post.post_metadata),
                 **_settings_kwargs(post.post_metadata),
             )

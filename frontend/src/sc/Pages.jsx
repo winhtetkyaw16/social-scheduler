@@ -133,7 +133,6 @@ function PostRow({ post, account, onOpen, onRetry, onDelete }) {
         )}
         <PostRowMenu
           post={post}
-          account={account}
           onEdit={() => onOpen?.()}
           onDelete={onDelete ? () => onDelete(post) : null}
         />

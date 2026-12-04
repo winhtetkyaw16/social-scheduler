@@ -1,12 +1,16 @@
 // Row menu and delete confirmation for a scheduled or published post.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { profileUrl } from "../bs/profileUrl.js";
 import { Ch } from "./ui.jsx";
 import { ConfirmDialog, ConfirmPreview } from "../bs/ConfirmDialog.jsx";
 import { CONFIRM_COPY } from "../bs/confirmCopy.js";
 import {
   NETWORK_NAMES,
   networkName,
+  platformOf,
+  postPermalink,
+  TIKTOK_NO_DELETE_NOTE,
   willRemoteDelete,
   deleteCopy,
   canDeletePost,
@@ -54,8 +58,8 @@ const ICO = {
 };
 const MENU_W = 168;
 
-/** Ghost "⋯" button + small Edit / Delete dropdown (reuses .pp-menu). Portaled so card overflow never clips it. */
-export function PostRowMenu({ post, account, onEdit, onDelete }) {
+/** The row actions are portaled so the list cannot clip the menu. */
+export function PostRowMenu({ post, onEdit, onDelete }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const btnRef = useRef(null);
@@ -115,7 +119,7 @@ export function PostRowMenu({ post, account, onEdit, onDelete }) {
     setOpen(false);
     fn?.(post);
   };
-  const actions = rowMenuActions(post, account);
+  const actions = rowMenuActions(post);
   const deletable = actions.delete && onDelete;
   const showEdit = actions.edit && onEdit;
   if (!showEdit && !deletable) return null;
@@ -199,8 +203,17 @@ export function DeletePostModal({ post, account, request, onClose, onDeleted, on
   const [error, setError] = useState("");
   const network = networkName(post, account);
   const remote = willRemoteDelete(post);
+  const deleteInTikTok = post.status === "published" && platformOf(post, account) === "tiktok";
   async function confirm() {
     if (busy || publishedDeleteController.isBusy(post.id)) return;
+    if (deleteInTikTok) {
+      const url = [postPermalink(post), profileUrl(account)].find(
+        (candidate) => /^https:\/\/(?:[a-z0-9-]+\.)*tiktok\.com\//i.test(candidate),
+      );
+      window.open(url || "https://www.tiktok.com/", "_blank", "noopener,noreferrer");
+      onClose();
+      return;
+    }
     setBusy(true);
     setError("");
     const result = await publishedDeleteController.run(request, post);
@@ -228,8 +241,9 @@ export function DeletePostModal({ post, account, request, onClose, onDeleted, on
   return (
     <ConfirmDialog
       title={CONFIRM_COPY.deletePost.title}
-      body={deleteModalBody(post, network)}
-      confirmLabel={CONFIRM_COPY.deletePost.confirm}
+      body={deleteInTikTok ? TIKTOK_NO_DELETE_NOTE : deleteModalBody(post, network)}
+      confirmLabel={deleteInTikTok ? "Open TikTok" : CONFIRM_COPY.deletePost.confirm}
+      tone={deleteInTikTok ? "primary" : "danger"}
       busyLabel={CONFIRM_COPY.deletePost.busy}
       busy={busy}
       error={error}

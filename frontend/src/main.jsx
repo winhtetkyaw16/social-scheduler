@@ -8,7 +8,6 @@ import { useObjectUrl } from "./objectUrl.js";
 import { accessTokenExpiresAtMs } from "./accessToken.js";
 import { channelConnectionError, connectionError, readSessionRefresh, rejectedWorkspaceSession, requestError } from "./requestErrors.js";
 import {
-  actionIndices,
   autoSplit,
   checkMedia,
   cropIndices,
@@ -1774,7 +1773,7 @@ function App() {
   const previewAccount =
     selectedAccounts.find((item) => item.id === previewId) || selectedAccounts[0] || null;
   const previewChannel = CHANNELS.find((item) => item.id === previewAccount?.platform) || null;
-  // Derived every render from the account's current picks (fixPlan.effectiveFormat) unless the user chose a format.
+  // Resolve the publishing format from the user's choice and the account's current media.
   const formatForAccount = (account) =>
     effectiveFormat({
       platform: account?.platform,
@@ -1918,6 +1917,7 @@ function App() {
           limit,
           hasVideo,
           mediaCount: media.length,
+          videoTitle: title,
         });
         // Media mixing, counts, Instagram shape and video length rules live in mediaRules.js (the "Media needs a few
         // changes" panel + Fix for me). Only file-level limits that can't be fixed automatically stay here.
@@ -1959,7 +1959,7 @@ function App() {
             const isMp4 = ext ? ext === "mp4" : typeof v !== "string" && /mp4/i.test(v.type || "");
             if (!isMp4 && (ext || typeof v !== "string"))
               warnings.push(
-                `X accepts videos as MP4 only. ${nameOf(v) || "This video"} is ${(ext || v.type || "another format").toUpperCase()}; convert it to MP4.`,
+                `Convert ${nameOf(v) || "this video"} to MP4.`,
               );
             if (sizeOf(v) > 8 * 1024 ** 3)
               warnings.push(
@@ -1995,7 +1995,7 @@ function App() {
               : typeof p === "string" || /^image\/(jpe?g|png|webp)$/i.test(p.type || "");
             if (!ok)
               warnings.push(
-                `X accepts JPG, PNG, GIF or WEBP photos. ${nameOf(p) || "This photo"} is ${(ext || p.type || "another format").toUpperCase()}; re-save it as JPG or PNG.`,
+                `Replace ${nameOf(p) || "this photo"} with a JPG or PNG.`,
               );
             if (sizeOf(p) > 5 * 1024 * 1024)
               warnings.push(
@@ -2018,7 +2018,7 @@ function App() {
             const isMp4 = ext ? ext === "mp4" : typeof v !== "string" && /mp4/i.test(v.type || "");
             if (!isMp4 && !["mov", "m4v"].includes(ext) && (ext || typeof v !== "string"))
               warnings.push(
-                `LinkedIn accepts videos as MP4 (MOV is converted). ${nameOf(v) || "This video"} is ${(ext || v.type || "another format").toUpperCase()}; convert it to MP4.`,
+                `Convert ${nameOf(v) || "this video"} to MP4.`,
               );
             if (typeof v !== "string" && (v.size < 75 * 1024 || v.size > 500 * 1024 * 1024))
               warnings.push(
@@ -2037,7 +2037,7 @@ function App() {
               : typeof p === "string" || /^image\/(jpe?g|png|gif|webp)$/i.test(p.type || "");
             if (!okType)
               warnings.push(
-                `LinkedIn accepts JPG, PNG or GIF photos. ${nameOf(p) || "This photo"} is ${(ext || p.type || "another format").toUpperCase()}; re-save it as JPG or PNG.`,
+                `Replace ${nameOf(p) || "this photo"} with a JPG or PNG.`,
               );
             const d = mediaDims[mediaKey(p)];
             if (d?.width && d?.height && d.width * d.height >= 36152320)
@@ -2055,6 +2055,7 @@ function App() {
       captionsByNetwork,
       useUniversalCaptionByAccount,
       caption,
+      title,
       channelFiles,
       channelMediaUrlsByAccount,
       useSharedMediaByAccount,
@@ -2065,36 +2066,6 @@ function App() {
       mediaDims,
       sharedInfos,
       mediaSelectionByAccount,
-    ],
-  );
-
-  // Non-blocking tips shown under the composer (publishing still allowed).
-  const channelNotices = useMemo(
-    () =>
-      selectedAccounts.flatMap((account) => {
-        if (account.platform !== "instagram") return [];
-        const media = mediaForAccount(account);
-        const notices = [];
-        // A feed Post with one video is an Instagram Reel that is also shared to the feed. Story and Reel do not use this notice.
-        if (formatForAccount(account) === "Post" && media.length === 1 && isVideoMedia(media[0]))
-          notices.push({
-            account,
-            message: "This video will be published as an Instagram Reel (also shared to the feed).",
-          });
-        return notices;
-      }),
-    [
-      selectedAccounts,
-      captionMode,
-      channelFiles,
-      channelMediaUrlsByAccount,
-      useSharedMediaByAccount,
-      files,
-      libraryMediaUrls,
-      mediaSelectionByAccount,
-      formatsByAccount,
-      formatOverridesByAccount,
-      mediaDims,
     ],
   );
 
@@ -2187,21 +2158,6 @@ function App() {
         setSelectedIds(snapshot.selectedIds);
       },
     };
-  };
-  // One "Review" action for one account.
-  const applyMediaAction = (account, action) => {
-    if (action.id === "crop") {
-      setCropOkByAccount((cur) => ({ ...cur, [account.id]: true }));
-      return;
-    }
-    const picks = actionIndices(action.id, account.platform, sharedInfos);
-    if (picks) {
-      setAccountMediaKeys(
-        account.id,
-        picks.map((i) => mediaKeyOf(sharedMedia[i])),
-      );
-      if (captionMode !== "custom") changeCaptionMode("custom");
-    }
   };
   // Instagram crop tweak (ratio chip + per-photo position). Stored per account and applied only when Instagram
   // publishes (server-side), so Facebook and every other network keep the original files.
@@ -2538,7 +2494,11 @@ function App() {
         selectedIds,
         formatsByAccount: {
           ...formatsByAccount,
-          ...Object.fromEntries(selectedAccounts.map((a) => [a.id, formatForAccount(a)])),
+          ...Object.fromEntries(
+            selectedAccounts
+              .filter((a) => !formatOverridesByAccount[a.id])
+              .map((a) => [a.id, formatForAccount(a)]),
+          ),
         },
         formatOverridesByAccount,
         platformSettingsByAccount,
@@ -2890,6 +2850,7 @@ function App() {
                 format: formatForAccount(account),
                 settings: platformSettingsByAccount[account.id] || {},
                 mode,
+                ...(account.platform === "youtube" ? { video_title: title.trim() } : {}),
                 ...(pickedUrls[account.id]
                   ? { mediaSelectionByAccount: { [account.id]: pickedUrls[account.id] } }
                   : {}),
@@ -3053,7 +3014,7 @@ function App() {
     if (!selectedAccounts.length) return [];
     const targets = selectedAccounts.map((account) => ({
       platform: account.platform,
-      format: formatOverridesByAccount[account.id] ? formatForAccount(account) : "Post",
+      format: formatOverridesByAccount[account.id] ? formatsByAccount[account.id] || "Post" : "Post",
     }));
     const { accepted, message } = limitVideoAttachments(sharedMedia, incoming, targets);
     if (message) notify({ title: message });
@@ -3536,9 +3497,7 @@ function App() {
                     mediaSelectionByAccount={mediaSelectionByAccount}
                     setAccountMediaKeys={setAccountMediaKeys}
                     applyMediaFix={applyMediaFix}
-                    applyMediaAction={applyMediaAction}
                     channelWarnings={channelWarnings}
-                    channelNotices={channelNotices}
                     igCropByAccount={igCropByAccount}
                     onIgCrop={setIgCrop}
                     templates={COMPOSER_TEMPLATES}
@@ -3722,7 +3681,6 @@ function App() {
       {detailPostId ? (
         <PostDetailDrawer
           post={posts.find((item) => item.id === detailPostId) || null}
-          posts={posts}
           accounts={accounts}
           client={engagementClient}
           xEnabled={xEngagementEnabled}

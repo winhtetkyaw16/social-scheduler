@@ -348,7 +348,7 @@ export default function Dashboard({
                             <RotateCcw size={14} />
                           </button>
                         ) : null}
-                        <PostRowMenu post={p} account={a} onEdit={() => onOpenPost?.(p)} onDelete={request ? () => setDeleting(p) : null} />
+                        <PostRowMenu post={p} onEdit={() => onOpenPost?.(p)} onDelete={request ? () => setDeleting(p) : null} />
                       </span>
                     </div>
                   );

@@ -28,7 +28,7 @@ class _Resp:
 # --- YouTube: privacy_status, made_for_kids, category -> videos.insert metadata ---
 
 
-def _yt_metadata(monkeypatch, settings):
+def _yt_metadata(monkeypatch, settings, **upload_options):
     sent = {}
     monkeypatch.setattr(
         ytmod, "_load_video_bytes", lambda url: (b"\x00" * 10, "video/mp4")
@@ -41,7 +41,8 @@ def _yt_metadata(monkeypatch, settings):
     monkeypatch.setattr(ytmod.httpx, "post", fake_post)
     with pytest.raises(ProviderHTTPError):
         ytmod.YouTubePlatform().publish(
-            "tok", "UC1", "Title\nBody", ["/static/uploads/v.mp4"], settings=settings
+            "tok", "UC1", "Title\nBody", ["/static/uploads/v.mp4"], settings=settings,
+            **upload_options,
         )
     return sent
 
@@ -58,6 +59,12 @@ def test_youtube_settings_in_upload_metadata(monkeypatch):
     assert meta["snippet"]["categoryId"] == "27"
 
 
+def test_youtube_uses_entered_title_and_preserves_the_caption(monkeypatch):
+    snippet = _yt_metadata(monkeypatch, None, video_title="Studio tour")["snippet"]
+    assert snippet["title"] == "Studio tour"
+    assert snippet["description"] == "Title\nBody"
+
+
 def test_youtube_defaults_without_settings(monkeypatch):
     meta = _yt_metadata(monkeypatch, None)
     assert meta["status"] == {
@@ -65,6 +72,7 @@ def test_youtube_defaults_without_settings(monkeypatch):
         "selfDeclaredMadeForKids": False,
     }
     assert meta["snippet"]["categoryId"] == "22"
+    assert meta["snippet"]["title"] == "Title"
     assert ytmod.youtube_privacy({"privacy_status": "bogus"}) == "public"
 
 

@@ -17,6 +17,12 @@ export function platformOf(post, account) {
   return String(account?.platform || post?.preview_platform || "").toLowerCase();
 }
 
+export function postPermalink(post) {
+  const metadata = post?.post_metadata || {};
+  const url = metadata.permalink || metadata.permalink_url || metadata.post_url || metadata.url;
+  return typeof url === "string" && /^https?:\/\//i.test(url) ? url : "";
+}
+
 export function networkName(post, account) {
   const p = platformOf(post, account);
   return NETWORK_NAMES[p] || account?.platform || "the network";
@@ -31,19 +37,10 @@ export function canDeletePost(post) {
   return post?.status !== "publishing";
 }
 
-export function canShowPublishedDelete(post, account) {
-  return (
-    post?.status === "published" && platformOf(post, account) !== "tiktok" && canDeletePost(post)
-  );
-}
-
-/** What the row menu should offer. Published: Delete only (never Edit); TikTok published: neither. */
-export function rowMenuActions(post, account) {
+/** Published posts show Delete. The confirmation handles provider-specific behavior. */
+export function rowMenuActions(post) {
   if (!post) return { edit: false, delete: false };
-  if (post.status === "published") {
-    return { edit: false, delete: canShowPublishedDelete(post, account) };
-  }
-  return { edit: true, delete: Boolean(canDeletePost(post)) };
+  return { edit: post.status !== "published", delete: canDeletePost(post) };
 }
 
 export function deleteCopy(post, network) {
@@ -80,7 +77,7 @@ export function remoteDeleteFailedToast(network, error) {
 }
 
 export const TIKTOK_NO_DELETE_NOTE =
-  "TikTok doesn't allow deleting from SocialCastly. You can delete it in the TikTok app.";
+  "To delete this post, open it in the TikTok app.";
 
 /**
  * Shared in-flight lock so confirm + toast "Try again" cannot fire two DELETEs for the same post,

@@ -61,6 +61,7 @@ import { modalLayerClass } from "./modalLayer.js";
 import ChannelFilter from "./bs/ChannelFilter.jsx";
 import { ConfirmDialog, ConfirmPreview } from "./bs/ConfirmDialog.jsx";
 import DayDialog from "./bs/DayDialog.jsx";
+import { cardMedia } from "./bs/dayDialogModel.js";
 import { createTitle, isPastDayKey, isPastSlot, zonedNow } from "./bs/calendarDays.js";
 import { toastStore } from "./bs/toastModel.js";
 import { CONFIRM_COPY } from "./bs/confirmCopy.js";
@@ -70,7 +71,7 @@ import { ChannelTile } from "./sc/ui.jsx";
 import { NETWORK_LABEL } from "./bs/networks.js";
 import { zoneName } from "./sc/PublishBar.jsx";
 import { savedPostBlock, identityLine } from "./fixPlan.js";
-import { TIKTOK_NO_DELETE_NOTE, publishedDeleteController } from "./publishedDelete.js";
+import { postPermalink, publishedDeleteController } from "./publishedDelete.js";
 import {
   AlertCircle,
   Archive,
@@ -399,7 +400,6 @@ function PostsListView({
                   )}
                   <PostRowMenu
                     post={post}
-                    account={account}
                     onEdit={(p) => (onEditPost || onSelectPost)?.(p)}
                     onDelete={onDeletePost}
                   />
@@ -2274,7 +2274,7 @@ function QueueView({
       )}
       {!showSettings && (
         <div className="bs-grid">
-          <div className="card q-list">
+          <div className="card q-list" role="region" aria-label="Posts in queue" tabIndex={0}>
             {allPlatforms.length > 1 ? (
               <div className="q-chips" role="group" aria-label="Filter by channel">
                 <button
@@ -2361,6 +2361,9 @@ function QueueView({
                       const acc = accById.get(p.connected_account_id);
                       const when = qTab === "sent" ? p.published_at || postPlacementAt(p) : postPlacementAt(p);
                       const failed = p.status === "failed";
+                      const media = cardMedia(p);
+                      const caption = p.content || "Untitled post";
+                      const accountName = acc ? accountDisplayName(acc) : "";
                       return (
                         <div
                           key={p.id}
@@ -2369,29 +2372,33 @@ function QueueView({
                         >
                           <button type="button" className="q-openbtn" onClick={() => onOpenDetails?.(p)}>
                             <span className="q-time">{when ? fmtTime(when) : "—"}</span>
-                            {p.media_urls?.[0] ? (
-                              <img className="db-thumb" src={p.media_urls[0]} alt="" onError={hideBrokenImg} />
-                            ) : (
-                              <span className="db-thumb is-empty" />
-                            )}
-                            <span className="db-ut">
-                              <b>{p.content || "Untitled post"}</b>
+                            <span className="q-thumb" aria-hidden="true">
+                              {media?.video ? (
+                                <>
+                                  <video src={media.url} muted playsInline preload="metadata" onError={hideBrokenImg} />
+                                  <Play className="q-thumb-play" size={14} />
+                                </>
+                              ) : media ? (
+                                <img src={media.url} alt="" loading="lazy" onError={hideBrokenImg} />
+                              ) : (
+                                <FileText size={17} />
+                              )}
+                            </span>
+                            <span className="q-copy">
+                              <b className="q-caption" title={caption}>{caption}</b>
                               {failed ? (
                                 <span className="db-usub err">
                                   <AlertCircle size={12} aria-hidden="true" />
                                   {failedBannerText(p, acc)}
                                 </span>
                               ) : (
-                                <span className="db-usub">
-                                  {acc ? <ChannelTile platform={acc.platform} size={14} /> : null}
-                                  {acc ? NETWORK_LABEL[acc.platform] || acc.platform : "Channel"}
-                                  <i className="sep" />
-                                  {acc ? accountHandle(acc) || accountDisplayName(acc) : ""}
-                                  {p.post_metadata?.evergreen_source_id ? (
-                                    <span className="bs-pill nodot" style={{ marginLeft: 6 }}>
-                                      Evergreen
-                                    </span>
-                                  ) : null}
+                                <span className="q-channel">
+                                  {acc && <ChannelTile platform={acc.platform} size={14} />}
+                                  <span>{acc ? NETWORK_LABEL[acc.platform] || acc.platform : "Channel"}</span>
+                                  {accountName && <span className="q-account" title={accountName}>· {accountName}</span>}
+                                  {p.post_metadata?.evergreen_source_id && (
+                                    <span className="bs-pill nodot">Evergreen</span>
+                                  )}
                                 </span>
                               )}
                             </span>
@@ -2417,7 +2424,6 @@ function QueueView({
                             ) : null}
                             <PostRowMenu
                               post={p}
-                              account={acc}
                               onEdit={(x) => (onEditPost || onSelectPost)?.(x)}
                               onDelete={onDeletePost}
                             />
@@ -2492,7 +2498,6 @@ function QueueView({
                 </>
               )}
             </div>
-            <EvergreenCard request={request} accounts={accounts} timezone={timezone} />
             <BulkUploadCard
               request={request}
               timezone={timezone}
@@ -2503,6 +2508,7 @@ function QueueView({
               }}
             />
           </div>
+          <EvergreenCard request={request} accounts={accounts} timezone={timezone} />
         </div>
       )}
       {showSettings && (
@@ -3070,12 +3076,6 @@ function popTime(value) {
   }
 }
 
-function postPermalink(post) {
-  const m = post?.post_metadata && typeof post.post_metadata === "object" ? post.post_metadata : {};
-  const url = m.permalink || m.permalink_url || m.post_url || m.url;
-  return typeof url === "string" && /^https?:\/\//i.test(url) ? url : "";
-}
-
 function useIsMobile() {
   const query = "(max-width: 767px)";
   const [mobile, setMobile] = useState(
@@ -3337,20 +3337,16 @@ function PostPopover({
         <p className="pp-cap">{current.content || postTitle(current)}</p>
         {mediaBlock}
       </div>
-      {platform === "tiktok" ? (
-        <p className="pp-tt-note">{TIKTOK_NO_DELETE_NOTE}</p>
-      ) : (
-        <div className="pp-foot pp-pub-foot">
-          <button
-            type="button"
-            className="btn btn-sm pp-del-outline"
-            disabled={!!busy}
-            onClick={() => onDelete?.(current)}
-          >
-            Delete post
-          </button>
-        </div>
-      )}
+      <div className="pp-foot pp-pub-foot">
+        <button
+          type="button"
+          className="btn btn-sm pp-del-outline"
+          disabled={!!busy}
+          onClick={() => onDelete?.(current)}
+        >
+          Delete post
+        </button>
+      </div>
     </>
   );
   const body = published ? (

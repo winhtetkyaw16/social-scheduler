@@ -39,8 +39,9 @@ test("fix23: every submit path uses the same gate", () => {
   assert.equal(canSubmitPost({ channelCount: 1, blocked: true }), false);
   assert.equal(canSubmitPost({ channelCount: 1 }), true);
   const composer = readFileSync(new URL("./ComposerV2.jsx", import.meta.url), "utf8");
-  assert.match(composer, /const guardedSubmit = \(m\) => \{\s*if \(!canSubmitPost\(\{ blocked: block\.blocked, channelCount \}\)\) return;/);
-  assert.match(composer, /channelCount=\{channelCount\}/);
+  assert.match(composer, /if \(!canSubmitPost\(\{ busy, channelCount, mode, noSlots \}\)\) return;/);
+  assert.match(composer, /if \(block\.blocked\) \{\s*revealIssues\(\);\s*return;\s*\}\s*submit\(mode\);/);
+  assert.match(composer, /onBlocked=\{revealIssues\}/);
 });
 
 test("fix23: the chevron shares the main button's disabled state and can't open the menu", () => {

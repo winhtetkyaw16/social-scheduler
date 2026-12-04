@@ -200,7 +200,6 @@ html.dark .with-ch .cht.ch-badge,.dark .with-ch .cht.ch-badge,html.dark .cht.av-
 .scd .pp-pub-foot{justify-content:flex-end;border-top:1px solid var(--border)}
 .scd .pp-del-outline{background:none;color:var(--error);border:1px solid var(--error);box-shadow:none;font-weight:500}
 .scd .pp-del-outline:hover{background:color-mix(in srgb,var(--error) 8%,transparent)}
-.scd .pp-tt-note{margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2);color:var(--text-2);font-size:12px;line-height:1.45}
 .scd .pop.sheet.pp-pub .pp-del-outline{width:100%;justify-content:center;border-color:transparent}
 .scd .pop.sheet.pp-pub .pp-pub-foot{justify-content:center}
 @media (max-width:640px){

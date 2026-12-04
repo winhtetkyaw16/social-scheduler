@@ -77,6 +77,7 @@ class YouTubePlatform(SocialPlatform):
         media_urls: list[str],
         settings: dict | None = None,
         format: str | None = None,
+        video_title: str | None = None,
     ) -> ProviderPublishResult:
         fmt = (format or "").strip()
         if fmt == POST:
@@ -108,7 +109,11 @@ class YouTubePlatform(SocialPlatform):
             problem = short_problem(measure_bytes(video_bytes))
             if problem:
                 raise ProviderConfigurationError(problem)
-        title, description = _title_and_description(content)
+        title = (video_title or "").strip()
+        if title:
+            description = (content or "").strip()
+        else:
+            title, description = _title_and_description(content)
         metadata = {
             "snippet": {
                 "title": title,

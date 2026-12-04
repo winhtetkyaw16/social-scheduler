@@ -133,7 +133,7 @@ const MENU = [
 ];
 
 /** Primary split button in the Create post header. "Send for approval" is an action, the rest set the mode. */
-export function ScheduleButton({ mode, setMode, busy, blocked, blockHint, noSlots, channelCount, onSubmit, onApproval }) {
+export function ScheduleButton({ mode, setMode, busy, blocked, blockHint, noSlots, channelCount, onSubmit, onApproval, onBlocked }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef(null);
   // fix23: main action and chevron share one disabled state (incl. no channel selected).
@@ -155,14 +155,14 @@ export function ScheduleButton({ mode, setMode, busy, blocked, blockHint, noSlot
   const cta = PUBLISH_MODES.find((m) => m.id === mode)?.cta || "Schedule post";
   const title = reason || undefined;
   return (
-    <div className={`sb-split${disabled ? " is-disabled" : ""}`} ref={wrap} title={title}>
+    <div className={`sb-split${disabled ? " is-disabled" : ""}${blocked && !busy && channelCount > 0 && !noSlots ? " can-show-errors" : ""}`} ref={wrap} title={title}>
       <button
         type="button"
         className="btn btn-primary sb-main"
-        disabled={disabled}
-        aria-disabled={disabled}
+        disabled={disabled && !(blocked && !busy && channelCount > 0 && !noSlots)}
+        aria-disabled={disabled && !(blocked && !busy && channelCount > 0 && !noSlots)}
         title={title}
-        onClick={() => !disabled && onSubmit(mode)}
+        onClick={() => { if (blocked && onBlocked) onBlocked(); else if (!disabled) onSubmit(mode); }}
       >
         {busy ? <LoaderCircle size={15} className="animate-spin" /> : mode === "now" ? <Zap size={15} /> : mode === "queue" ? <ListPlus size={15} /> : <CalendarDays size={15} />}
         {cta}
@@ -338,7 +338,7 @@ export default function PublishBar(props) {
           )}
         </div>
       )}
-      {blocked && (
+      {blocked && blockHint && (
         <p className="c2-fixhint sm muted" role="status">
           {blockHint}
         </p>

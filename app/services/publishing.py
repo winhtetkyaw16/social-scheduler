@@ -48,6 +48,7 @@ def publish(
     ig_crop: dict | None = None,
     settings: dict | None = None,
     format: str | None = None,
+    video_title: str | None = None,
 ) -> PublishResult:
     """Publish through the registered platform adapter with normalized errors.
 
@@ -74,6 +75,8 @@ def publish(
             kwargs["settings"] = dict(settings)
         if _accepts_param(adapter.publish, "format"):
             kwargs["format"] = format
+        if video_title and _accepts_param(adapter.publish, "video_title"):
+            kwargs["video_title"] = video_title
         return adapter.publish(access_token, account_id, content, media_urls, **kwargs)
     except ProviderHTTPError as exc:
         retryable = exc.status_code == 429 or exc.status_code >= 500

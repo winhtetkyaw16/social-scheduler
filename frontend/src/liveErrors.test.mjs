@@ -44,6 +44,15 @@ function render({ accounts, picks, stored = {}, overrides = {} }) {
   };
 }
 
+test("a new YouTube video or Short needs an entered title before publishing", () => {
+  for (const format of ["Reel / Video", "Short"]) {
+    const input = { platform: "youtube", format, text: "Caption", hasVideo: true, mediaCount: 1 };
+    assert.deepEqual(channelErrors({ ...input, videoTitle: "  " }), ["Add a YouTube video title."]);
+    assert.deepEqual(channelErrors({ ...input, videoTitle: "Studio tour" }), []);
+  }
+  assert.deepEqual(channelErrors({ platform: "facebook", text: "Caption", videoTitle: "" }), []);
+});
+
 test("auto format follows current picks", () => {
   assert.equal(autoFormat("linkedin", [V]), "Reel / Video");
   assert.equal(autoFormat("linkedin", [P, P]), "Post");

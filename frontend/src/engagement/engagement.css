@@ -394,7 +394,6 @@ html.dark .eng-banner-icon, [data-theme="dark"] .eng-banner-icon { background: r
   overflow: hidden; overflow-wrap: anywhere;
 }
 .eng-context-kicker { display: flex; align-items: center; gap: 4px; }
-.eng-inbox-tip { padding: 12px 20px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .eng-state-card { min-height: 420px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .eng-confirm-fixed { position: fixed; }
 .eng-head-phone {
@@ -451,8 +450,7 @@ html.dark .eng-banner-icon, [data-theme="dark"] .eng-banner-icon { background: r
   }
   .eng-inbox[data-pane="detail"] .eng-sheet-head,
   .eng-inbox[data-pane="detail"] .eng-commenter { display: flex; }
-  .eng-inbox[data-pane="detail"] .eng-detail-head,
-  .eng-inbox[data-pane="detail"] .eng-inbox-tip { display: none; }
+  .eng-inbox[data-pane="detail"] .eng-detail-head { display: none; }
   .eng-back-auto { min-height: 40px; min-width: 0; width: auto; }
   .eng-menu-mobile { right: 8px; top: 48px; }
   .eng-detail-actions .btn { height: 32px; min-height: 32px; }

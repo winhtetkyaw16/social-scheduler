@@ -607,7 +607,8 @@ function MonthCalendar({
       },
       onClick: (event) => {
         event.stopPropagation();
-        onSelectPost?.(post, event.currentTarget);
+        if (onOpenDetails) onOpenDetails(post);
+        else onSelectPost?.(post, event.currentTarget);
       },
     };
   }
@@ -759,7 +760,8 @@ function MonthCalendar({
                         if (e.key === "Enter") {
                           e.preventDefault();
                           e.stopPropagation();
-                          onSelectPost?.(post, e.currentTarget);
+                          if (onOpenDetails) onOpenDetails(post);
+                          else onSelectPost?.(post, e.currentTarget);
                         }
                       }}
                       aria-label={`Open post: ${post.content || "Untitled post"}`}
@@ -2274,7 +2276,7 @@ function QueueView({
       )}
       {!showSettings && (
         <div className="bs-grid">
-          <div className="card q-list" role="region" aria-label="Posts in queue" tabIndex={0}>
+          <div className="card q-list">
             {allPlatforms.length > 1 ? (
               <div className="q-chips" role="group" aria-label="Filter by channel">
                 <button
@@ -2300,6 +2302,7 @@ function QueueView({
                 ))}
               </div>
             ) : null}
+            <div className="q-list-scroll" role="region" aria-label="Posts in queue" tabIndex={0}>
             {groupEntries.length === 0 ? (
               <div className="bs-na" style={{ minHeight: 280 }}>
                 <b>
@@ -2435,6 +2438,7 @@ function QueueView({
                 );
               })
             )}
+            </div>
           </div>
           <div className="bs-col">
             <div className="card">

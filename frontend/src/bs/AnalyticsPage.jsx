@@ -1,11 +1,11 @@
 // Analytics (blue-slate screen 17). Numbers come from each published post's latest stored insight
 // snapshot. Followers aren't shared by the networks yet, so those parts say "Not available".
 import React, { useMemo, useState } from "react";
-import { Download, Lightbulb } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 import { IdAvatar, accountDisplayName, accountHandle, ChannelTile } from "../sc/ui.jsx";
 import useInsights from "./useInsights.js";
 import { compact, dailySeries, insightTotals, percent } from "./accountStats.js";
-import { channelRows, reportCsv, shareByNetwork, topPosts } from "./analyticsModel.js";
+import { channelRows, shareByNetwork, topPosts } from "./analyticsModel.js";
 import { rangeWindow } from "./dashboardModel.js";
 import { NETWORK_LABEL, networkColor } from "./networks.js";
 import ChannelFilter from "./ChannelFilter.jsx";
@@ -65,16 +65,6 @@ export default function AnalyticsPage({ posts = [], accounts = [], client, onOpe
   const top = topPosts(shown, snaps, win, 5);
   const fmtDay = (t) => new Date(t).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
 
-  function download() {
-    const csv = reportCsv(shown, accounts, snaps, win);
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    const el = document.createElement("a");
-    el.href = url;
-    el.download = `socialcastly-report-${days}-days.csv`;
-    el.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-  }
-
   return (
     <div className="db an">
       <div className="page-head">
@@ -91,10 +81,6 @@ export default function AnalyticsPage({ posts = [], accounts = [], client, onOpe
             ))}
           </div>
           <ChannelFilter value={net} onChange={setNet} platforms={platforms} />
-          <button type="button" className="btn btn-secondary" onClick={download} disabled={!shown.length}>
-            <Download size={15} />
-            Download report
-          </button>
         </div>
       </div>
 
@@ -246,9 +232,6 @@ export default function AnalyticsPage({ posts = [], accounts = [], client, onOpe
                   <SegBar parts={share.map((p) => ({ ...p, label: NETWORK_LABEL[p.key] || "Other", color: networkColor(p.key) }))} />
                 </div>
               ) : null}
-              <p className="an-note xs subtle">
-                “—” means the network didn’t share that number. Followers aren’t available yet.
-              </p>
             </div>
           ) : (
             <div className="bs-na">

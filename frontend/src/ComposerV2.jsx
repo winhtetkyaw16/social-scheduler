@@ -1,5 +1,5 @@
 // Composer shell: channel tabs, shared caption, schedule, and the per-account media picker.
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useObjectUrl } from "./objectUrl.js";
 import {
   Check,
@@ -41,13 +41,20 @@ import {
   networkNoun,
 } from "./accountCaptions.js";
 import EmojiPicker from "./EmojiPicker.jsx";
-import PublishBar from "./sc/PublishBar.jsx";
+import PublishBar, { ScheduleButton, useNextQueueSlot } from "./sc/PublishBar.jsx";
+import { canSubmitPost } from "./sc/scheduleButtonState.js";
+import { mondayWeekday, postingTimesFor } from "./bs/pickerModel.js";
+import { toastStore } from "./bs/toastModel.js";
+import { createDragState, dropHint } from "./bs/dropZoneModel.js";
+import ChannelPicker from "./bs/ChannelPicker.jsx";
+import useInsights from "./bs/useInsights.js";
+import { bestTimes } from "./bs/dashboardModel.js";
 import PostPreview from "./PostPreviews.jsx";
 import { ChannelFormatSelector, PlatformSettingsPopover } from "./ComposerChannelEditor.jsx";
-import { mediaKeyOf, summarize } from "./mediaRules.js";
+import { mediaKeyOf } from "./mediaRules.js";
 import useBodyScrollLock from "./useBodyScrollLock.js";
 import FixSheet from "./FixSheet.jsx";
-import { blockingGroups, buildFixPlan, publishBlock, shortMediaProblem } from "./fixPlan.js";
+import { blockingGroups, isSingleVideo, publishBlock } from "./fixPlan.js";
 
 const LABELS = {
   x: "X",
@@ -155,7 +162,6 @@ export default function ComposerV2(props) {
     captionForAccount,
     mediaForAccount,
     channelWarnings,
-    channelNotices = [],
     igCropByAccount = {},
     onIgCrop,
     templates,
@@ -198,7 +204,10 @@ export default function ComposerV2(props) {
     mediaSelectionByAccount = {},
     setAccountMediaKeys = () => {},
     applyMediaFix = () => ({ count: 0, undo() {} }),
-    applyMediaAction = () => {},
+    posts = [],
+    client = null,
+    saveForApproval = null,
+    subtitle = "",
   } = props;
   const [tab, setTab] = useState("all"); // "all" or a network key (one caption tab per network)
   const [sub, setSub] = useState({}); // network -> "net" | account id being edited inside that tab
@@ -209,16 +218,48 @@ export default function ComposerV2(props) {
   const [settingsOpen, setSettingsOpen] = useState("");
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [recentEmojis, setRecentEmojis] = useState([]);
-  const [reviewOpen, setReviewOpen] = useState(false);
+  const [issuesOpen, setIssuesOpen] = useState(false);
+  const [showRequired, setShowRequired] = useState(false);
+  const issuesId = useId();
+  const issuesToggle = useRef(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   useBodyScrollLock(sheetOpen);
-  const [mtoast, setMtoast] = useState(null);
-  const toastTimer = useRef(0);
-  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
   const textarea = useRef(null);
+  const videoTitleInput = useRef(null);
   const emojiBtn = useRef(null);
   const fileInput = useRef(null);
   const canAttachMedia = selectedAccounts.length > 0;
+  // fix17: the whole composer card (caption, media row, toolbar) accepts dropped files.
+  const [dropOn, setDropOn] = useState(false);
+  const dragState = useRef(null);
+  if (!dragState.current) dragState.current = createDragState(setDropOn);
+  useEffect(() => {
+    const reset = () => dragState.current.reset();
+    window.addEventListener("dragend", reset);
+    window.addEventListener("drop", reset);
+    return () => {
+      window.removeEventListener("dragend", reset);
+      window.removeEventListener("drop", reset);
+    };
+  }, []);
+  const dropZoneProps = {
+    onDragEnter: (e) => {
+      if (dragState.current.enter(e.dataTransfer)) e.preventDefault();
+    },
+    onDragOver: (e) => {
+      if (!dragState.current.over(e.dataTransfer)) return; // plain text: let the textarea take it
+      e.preventDefault();
+      e.dataTransfer.dropEffect = canAttachMedia ? "copy" : "none";
+    },
+    onDragLeave: (e) => {
+      dragState.current.leave(e.dataTransfer);
+    },
+    onDrop: (e) => {
+      if (!dragState.current.drop(e.dataTransfer)) return;
+      e.preventDefault();
+      addFiles(e.dataTransfer.files);
+    },
+  };
   const busy = saving || uploadBusy || loadingAccounts;
   const active = accounts.filter((a) => a.is_active);
   const groups = useMemo(() => groupByNetwork(selectedAccounts), [selectedAccounts]);
@@ -285,19 +326,11 @@ export default function ComposerV2(props) {
   const len = value.length;
   const cntCls = len > limit ? "over" : len >= limit * 0.9 ? "warn" : "";
   const netName = (a) => LABELS[a?.platform] || a?.platform || "";
-  // Red dot only for real problems: caption over this network's limit, or the channel needs a video.
+  // Mark captions that exceed a channel's limit.
   const problemFor = (a) => {
     const over = captionForAccount(a).length - limitOf(a);
     if (over > 0)
       return `${accountDisplayName(a)} (${netName(a)}) is ${over.toLocaleString()} characters over its ${limitOf(a).toLocaleString()} limit — shorten it${captionMode === "custom" ? "" : " or customize it per channel"}.`;
-    if (
-      channelWarnings.some(
-        (w) =>
-          w.account.id === a.id && /video/i.test(w.message) && /(needs|include)/i.test(w.message),
-      ) &&
-      !mediaForAccount(a).some(isVideo)
-    )
-      return `${accountDisplayName(a)} (${netName(a)}) needs a video — add one or turn it off.`;
     return "";
   };
   function resetAccount(a) {
@@ -322,6 +355,12 @@ export default function ComposerV2(props) {
     const acc = g?.accounts.find((a) => a.id === sub[p]) || g?.accounts[0];
     if (acc) setPreviewId(acc.id);
   }
+  // Network tabs are always shown; opening one switches to per-channel captions, which fall
+  // back to the Original caption until something is changed (resolveCaption).
+  function openNetTab(p) {
+    if (captionMode !== "custom") changeCaptionMode("custom");
+    openTab(p);
+  }
   function pickSub(p, k) {
     setSub((c) => ({ ...c, [p]: k }));
     if (k !== "net") setPreviewId(k);
@@ -332,60 +371,132 @@ export default function ComposerV2(props) {
     : group
       ? group.accounts.map(problemFor).find(Boolean) || ""
       : "";
-  const warnGroups = groupWarnings(channelWarnings, selectedAccounts.length);
-  const mediaRow = (id) => mediaReport.find((r) => r.account.id === id);
-  const mediaTargets = tabAccount ? [tabAccount] : group ? group.accounts : [];
-  const summary = useMemo(
-    () =>
-      summarize(
-        mediaReport.map((r) => ({
-          account: r.account,
-          platform: r.account.platform,
-          infos: r.sharedInfos,
-          indices: r.indices,
-          check: r.check,
-        })),
-      ),
+  const mediaErrors = useMemo(() => blockingGroups(mediaReport), [mediaReport]);
+  const mediaByAccount = useMemo(
+    () => new Map(mediaReport.map((row) => [row.account.id, row])),
     [mediaReport],
   );
+  const previousMediaIssues = useRef(new Set());
+  useEffect(() => {
+    // Open new issues on attached media while leaving empty-channel requirements collapsed.
+    const current = new Set(
+      mediaErrors
+        .filter(({ accounts }) => accounts.some((a) => mediaByAccount.get(a.id)?.infos.length))
+        .map(({ key }) => key),
+    );
+    if ([...current].some((key) => !previousMediaIssues.current.has(key))) {
+      setIssuesOpen(true);
+    }
+    previousMediaIssues.current = current;
+  }, [mediaErrors, mediaByAccount]);
+  const warnGroups = groupWarnings(channelWarnings.filter(({ account, message }) => {
+    const problems = mediaByAccount.get(account.id)?.check.problems || [];
+    // The media rules already explain these missing attachments.
+    if (message.startsWith("Please include a video")) {
+      return !problems.some((problem) => problem.action?.id === "add_video");
+    }
+    if (message === "Add a photo or video to create this Story.") {
+      return !problems.some((problem) => problem.code === "no_media");
+    }
+    return true;
+  }), selectedAccounts.length);
+  const issueCount = warnGroups.length + mediaErrors.length;
+  const showIssues = issueCount > 0 && (showRequired || sharedMedia.length > 0 ||
+    mediaReport.some((row) => row.infos.length > 0));
+  const canChooseMedia = sharedMedia.length > 0 && mediaErrors.length > 0;
+  const mediaRow = (id) => mediaByAccount.get(id);
+  const mediaTargets = tabAccount ? [tabAccount] : group ? group.accounts : [];
   const mediaNotes = mediaReport.flatMap((r) =>
     [...r.check.notes, ...r.check.hints].map((t) => ({ account: r.account, text: t })),
   );
   const nameOf = (a) => LABELS[a.platform] || a.platform;
-  // One count source for the panel and the sheet (accounts, not networks).
-  const fixPlan = useMemo(
-    () =>
-      buildFixPlan(
-        mediaReport.map((r) => ({
-          account: r.account,
-          format: r.format,
-          infos: r.sharedInfos,
-          problems: r.check.problems.length,
-        })),
-      ),
-    [mediaReport],
-  );
-  const fixCount = fixPlan.counts.changing;
   const fixTrigger = useRef(null);
-  const startToast = () => {
-    window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setMtoast(null), 10000);
-  };
   function applyFix(result) {
     const { count, undo } = applyMediaFix(result);
     setSheetOpen(false);
-    setReviewOpen(false);
-    setMtoast({ count, undo });
-    startToast();
+    toastStore.show({
+      kind: "success",
+      title: `Media updated for ${count} account${count === 1 ? "" : "s"}`,
+      action: { label: "Undo", onClick: () => undo() },
+    });
   }
-  // Every publish action is disabled while a blocking error remains (Save draft stays enabled).
+  // Validate the complete post even while the issue details are collapsed.
   const block = publishBlock({ channelWarnings, mediaReport });
-  // Specific media errors, always visible (not only under Review), grouped across accounts.
-  const mediaErrors = useMemo(() => blockingGroups(mediaReport), [mediaReport]);
-  const guardedSubmit = (m) => {
+  const queueSlot = useNextQueueSlot({
+    request,
+    accounts: selectedAccounts,
+    timeZone,
+    enabled: publishMode === "queue",
+  });
+  // "Your posting times" chips in the Time popover: saved queue slots for the picked weekday.
+  const [savedSlots, setSavedSlots] = useState([]);
+  useEffect(() => {
+    if (!request || publishMode !== "schedule") return undefined;
+    let alive = true;
+    Promise.resolve(request("/publish/queue-slots"))
+      .then((rows) => alive && setSavedSlots(Array.isArray(rows) ? rows : []))
+      .catch(() => alive && setSavedSlots([]));
+    return () => {
+      alive = false;
+    };
+  }, [request, publishMode]);
+  const postingTimes = useMemo(
+    () => postingTimesFor(savedSlots, mondayWeekday(date), selectedAccounts.map((a) => a.platform)),
+    [savedSlots, date, selectedAccounts],
+  );
+  const published = useMemo(
+    () =>
+      (posts || [])
+        .filter((p) => p?.status === "published")
+        .sort((a, b) => new Date(b.published_at || b.scheduled_at) - new Date(a.published_at || a.scheduled_at)),
+    [posts],
+  );
+  const { snaps } = useInsights(client, published, { limit: 60 });
+  const bestTime = useMemo(() => {
+    const best = bestTimes(published, snaps, { minPosts: 8 });
+    const top = best.ready ? best.top[0] : null;
+    return top ? { day: top.day, hour: 6 + top.slot * 2, lift: top.lift } : null;
+  }, [published, snaps]);
+  const channelCount = selectedAccounts.length;
+  useEffect(() => {
     if (block.blocked) return;
-    submit(m);
-  };
+    setIssuesOpen(false);
+    setShowRequired(false);
+  }, [block.blocked]);
+
+  function revealIssues() {
+    setShowRequired(true);
+    setIssuesOpen(true);
+    requestAnimationFrame(() => issuesToggle.current?.focus());
+  }
+
+  function guardedSubmit(mode) {
+    const noSlots = mode === "queue" && queueSlot.none;
+    if (!canSubmitPost({ busy, channelCount, mode, noSlots })) return;
+    if (block.blocked) {
+      revealIssues();
+      return;
+    }
+    submit(mode);
+  }
+
+  function editVideoTitle() {
+    const input = videoTitleInput.current;
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    input.scrollIntoView({ block: "center", inline: "nearest" });
+  }
+
+  function editCaption(account) {
+    const origin = account && captionSource(cs, account);
+    if (origin === "account" || origin === "network") {
+      openNetTab(account.platform);
+      pickSub(account.platform, origin === "account" ? account.id : "net");
+    } else {
+      openTab("all");
+    }
+    requestAnimationFrame(() => textarea.current?.focus());
+  }
 
   function insert(text) {
     const el = textarea.current;
@@ -447,8 +558,9 @@ export default function ComposerV2(props) {
       return `${date} ${time}`;
     }
   })();
-  const needsTitle = selectedAccounts.some(
-    (a) => a.platform === "youtube" || ["Short", "Reel / Video"].includes(formatForAccount(a)),
+  const youtubeSelected = selectedAccounts.some((a) => a.platform === "youtube");
+  const needsTitle = youtubeSelected || selectedAccounts.some(
+    (a) => ["Short", "Reel / Video"].includes(formatForAccount(a)),
   );
   const previewAccount =
     selectedAccounts.find((a) => a.id === previewId) || selectedAccounts[0] || null;
@@ -457,16 +569,37 @@ export default function ComposerV2(props) {
   return (
     <section className="c2 animate-fade-up">
       <div className="page-head c2-head">
-        <h1>Create post</h1>
+        <div>
+          <h1>Create post</h1>
+          <p>{subtitle || "Write it once, then adjust it for each channel."}</p>
+        </div>
         <div className="row" style={{ gap: 8 }}>
+          {onDiscard ? (
+            <button type="button" className="btn btn-ghost c2-hdiscard" onClick={onDiscard} disabled={busy}>
+              Discard
+            </button>
+          ) : null}
           <button
             type="button"
-            className="btn btn-ghost c2-m-draft"
+            className="btn btn-secondary c2-hdraft"
             onClick={() => void saveAsDraft()}
             disabled={busy}
           >
+            <FileText size={15} />
             Save draft
           </button>
+          <ScheduleButton
+            mode={publishMode}
+            setMode={setPublishMode}
+            busy={busy}
+            blocked={block.blocked}
+            blockHint={block.hint}
+            noSlots={publishMode === "queue" && queueSlot.none}
+            channelCount={channelCount}
+            onSubmit={guardedSubmit}
+            onBlocked={revealIssues}
+            onApproval={() => (saveForApproval ? void saveForApproval() : void saveAsDraft())}
+          />
         </div>
       </div>
       <div className="c2-grid">
@@ -477,76 +610,20 @@ export default function ComposerV2(props) {
             guardedSubmit(publishMode);
           }}
         >
-          <div className="c2-body">
-            <div className="c2-chips" aria-label="Publish to">
-              {active.map((a) => {
-                const on = selectedIds.includes(a.id);
-                const hd = needsHandle(a, active);
-                return (
-                  <button
-                    type="button"
-                    key={a.id}
-                    className={`chip2 ${on ? "on" : ""}`}
-                    aria-pressed={on}
-                    onClick={() => toggleAccount(a.id)}
-                    title={`${accountDisplayName(a)} · ${accountHandle(a)} · ${netName(a)}`}
-                  >
-                    <IdAvatar account={a} size={24} />
-                    <span className="nm">
-                      {accountDisplayName(a)}
-                      {hd && <span className="hd">{accountHandle(a)}</span>}
-                    </span>
-                    {on && (
-                      <span className="ck">
-                        <Check size={9} strokeWidth={3.5} />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                className="btn btn-ghost btn-icon btn-sm"
-                aria-label="Connect a channel"
-                onClick={() => connect()}
-              >
-                <Plus size={16} />
-              </button>
-              {!active.length && (
-                <span className="sm muted">Connect a channel to start publishing.</span>
+          <ChannelPicker
+            accounts={accounts}
+            selectedIds={selectedIds}
+            toggleAccount={toggleAccount}
+            connect={connect}
+          />
+          <div className="c2-body card">
+            <div className={`ed${dropOn ? " is-drop" : ""}${dropOn && !canAttachMedia ? " no-drop" : ""}`} data-bs="drop-zone" {...dropZoneProps}>
+              {dropOn && (
+                <div className="ed-drop" aria-hidden="true">
+                  <span>{dropHint(canAttachMedia)}</span>
+                </div>
               )}
-            </div>
-            <div className="seg2" role="group" aria-label="Caption mode">
-              <a
-                role="button"
-                tabIndex={0}
-                className={captionMode !== "custom" ? "active" : ""}
-                onClick={() => changeCaptionMode("universal")}
-              >
-                <span className="c2-d">Same caption everywhere</span>
-                <span className="c2-m">Same caption</span>
-              </a>
-              <a
-                role="button"
-                tabIndex={0}
-                className={captionMode === "custom" ? "active" : ""}
-                onClick={() => changeCaptionMode("custom")}
-              >
-                <span className="c2-d">Customize per channel</span>
-                <span className="c2-m">Per channel</span>
-              </a>
-            </div>
-            {needsTitle && (
-              <input
-                className="c2-title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                maxLength={100}
-                placeholder="Video title (YouTube / Shorts / Reels) — optional"
-              />
-            )}
-            <div className="ed">
-              {captionMode === "custom" && groups.length > 0 && (
+              {groups.length > 0 && (
                 <div className="ctabs" role="tablist" aria-label="Caption per network">
                   <a
                     role="tab"
@@ -561,8 +638,7 @@ export default function ComposerV2(props) {
                       }
                     }}
                   >
-                    <LayoutGrid size={15} />
-                    Default
+                    Original
                   </a>
                   {groups.map((g) => {
                     const p = g.platform;
@@ -581,11 +657,11 @@ export default function ComposerV2(props) {
                         tabIndex={0}
                         key={p}
                         className={tab === p ? "active" : ""}
-                        onClick={() => openTab(p)}
+                        onClick={() => openNetTab(p)}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
-                            openTab(p);
+                            openNetTab(p);
                           }
                         }}
                         title={
@@ -627,6 +703,24 @@ export default function ComposerV2(props) {
                       </a>
                     );
                   })}
+                </div>
+              )}
+              {needsTitle && (
+                <div className="c2-title-field">
+                  <label htmlFor="composer-video-title">
+                    {youtubeSelected ? "YouTube video title" : "Video title"}{" "}
+                    <span>{youtubeSelected ? "(required)" : "(optional)"}</span>
+                  </label>
+                  <input
+                    id="composer-video-title"
+                    ref={videoTitleInput}
+                    className="c2-title"
+                    aria-required={youtubeSelected || undefined}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    maxLength={100}
+                    placeholder="Add a video title"
+                  />
                 </div>
               )}
               {group && group.accounts.length > 1 && (
@@ -833,16 +927,7 @@ export default function ComposerV2(props) {
                 })()
               ) : (
                 <>
-                  <div className="med"
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      e.dataTransfer.dropEffect = canAttachMedia ? "copy" : "none";
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      addFiles(e.dataTransfer.files);
-                    }}
-                  >
+                  <div className="med">
                     {files.map((f, i) => (
                       <Thumb
                         key={`${f.name}-${f.lastModified}-${i}`}
@@ -1063,141 +1148,121 @@ export default function ComposerV2(props) {
                 </button>
                 {optsOpen && (
                   <div className="co">
-                    <p className="co-note">
-                      Format is picked for you from your media. Change it any time.
-                    </p>
-                    <div className="co-r co-hd" aria-hidden="true">
-                      <span>Account</span>
-                      <span>Format</span>
-                      <span />
+                    <p className="co-note">Choose a format for each account.</p>
+                    <div className="co-grid">
+                        {groups.flatMap((group) => group.accounts).map((a) => {
+                          const format = formatForAccount(a);
+                          const singleInstagramVideo =
+                            a.platform === "instagram" && isSingleVideo(mediaRow(a.id)?.infos);
+                          return (
+                            <div key={a.id} className="co-r">
+                              <span className="co-a">
+                                <AccountIdentity account={a} size={36} handle={true} />
+                                {isCustomized(a) && <span className="tag">Custom caption</span>}
+                              </span>
+                              <ChannelFormatSelector
+                                variant="plain"
+                                account={a}
+                                format={format}
+                                disabledFormat={singleInstagramVideo ? "Post" : undefined}
+                                note={
+                                  singleInstagramVideo && format === "Reel / Video"
+                                    ? "Also shown in feed"
+                                    : undefined
+                                }
+                                onSelect={(f) => setAccountFormat(a.id, f)}
+                              />
+                              <PlatformSettingsPopover
+                                compact
+                                account={a}
+                                settings={platformSettingsByAccount[a.id] || {}}
+                                onChange={setPlatformSetting}
+                                open={settingsOpen === a.id}
+                                onToggle={() => setSettingsOpen((c) => (c === a.id ? "" : a.id))}
+                              />
+                            </div>
+                          );
+                        })}
                     </div>
-                    {groups.map((g) => (
-                      <div
-                        key={g.platform}
-                        className="co-g"
-                        role="group"
-                        aria-label={networkLabel(g.platform)}
-                      >
-                        {g.accounts.length > 1 && (
-                          <div className="gh">
-                            <ChannelTile platform={g.platform} size={14} />
-                            {networkLabel(g.platform)}
-                            <span className="cn">· {g.accounts.length}</span>
-                          </div>
-                        )}
-                        {g.accounts.map((a) => (
-                          <div key={a.id} className="co-r">
-                            <span className="co-a">
-                              <AccountIdentity account={a} size={28} handle={true} />
-                              {isCustomized(a) && <span className="tag">Custom caption</span>}
-                            </span>
-                            <ChannelFormatSelector
-                              variant="plain"
-                              account={a}
-                              format={formatForAccount(a)}
-                              onSelect={(f) => setAccountFormat(a.id, f)}
-                            />
-                            <PlatformSettingsPopover
-                              compact
-                              account={a}
-                              settings={platformSettingsByAccount[a.id] || {}}
-                              onChange={setPlatformSetting}
-                              open={settingsOpen === a.id}
-                              onToggle={() => setSettingsOpen((c) => (c === a.id ? "" : a.id))}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    ))}
                   </div>
                 )}
               </div>
             )}
           </div>
-          {fixCount > 0 && mediaReport.some((row) =>
-            row.check.problems.some((problem) => problem.code !== "no_video") ||
-            (row.check.problems.length > 0 && row.sharedInfos.some((item) => item.kind === "video"))
-          ) && (
-            <div className="mp" role="region" aria-label="Media check">
-              <div className="hd">
-                <span className="mk">
-                  <AlertCircle size={16} />
-                </span>
-                <div className="grow">
-                  <b>
-                    Check media for {fixCount} account{fixCount === 1 ? "" : "s"}
-                  </b>
-                  <p className="sm muted">
-                    Some accounts need different media before you can post.
-                  </p>
-                </div>
-                <div className="acts">
-                  <button
-                    type="button"
-                    className="btn btn-grad btn-sm"
-                    onClick={(e) => {
-                      fixTrigger.current = e.currentTarget;
-                      setSheetOpen(true);
-                    }}
-                  >
-                    Choose media
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    aria-expanded={reviewOpen}
-                    onClick={() => setReviewOpen((o) => !o)}
-                  >
-                    {reviewOpen ? "Hide details" : "View details"}
-                  </button>
-                </div>
+          {showIssues && (
+            <section className="mp c2-issues" aria-label="Post issues">
+              <div className="c2-issues-head">
+                <AlertCircle size={17} aria-hidden="true" />
+                <strong role="status">{issueCount} {issueCount === 1 ? "issue" : "issues"} to fix</strong>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  ref={issuesToggle}
+                  aria-controls={issuesId}
+                  aria-expanded={issuesOpen}
+                  onClick={() => setIssuesOpen((open) => !open)}
+                >
+                  {issuesOpen ? "Hide issues" : "View issues"}
+                </button>
               </div>
-              {reviewOpen &&
-                summary.needs.map((r) => {
-                  const pr = r.check.problems[0];
-                  return (
-                    <div className="ln" key={r.account.id}>
-                      <ChannelTile platform={r.account.platform} size={18} />
-                      <span className="grow">
-                        <b>{nameOf(r.account)}</b>{" "}
-                        <span className="d">
-                          {shortMediaProblem(pr)}
+              <div id={issuesId} hidden={!issuesOpen}>
+                <ul className="c2-issues-list">
+                  {warnGroups.map((group) => {
+                    const missingCaption = group.key === "__caption";
+                    const missingTitle = group.key === "Add a YouTube video title.";
+                    const captionIssue = missingCaption || group.title.startsWith("Caption is over");
+                    return (
+                      <li key={group.key}>
+                        <span>
+                          <strong>{missingCaption ? "Add a caption" : group.title}</strong>
+                          {missingCaption && group.accounts.length < channelCount ? (
+                            <small>{group.accounts.map((account) =>
+                              `${accountDisplayName(account)} (${netName(account)})`
+                            ).join(", ")}</small>
+                          ) : !missingCaption && group.detail ? (
+                            <small>{group.detail}</small>
+                          ) : null}
                         </span>
-                      </span>
-                      {pr.action && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => {
-                            if (["add_media", "add_video"].includes(pr.action.id))
-                              fileInput.current?.click();
-                            else if (["shorten", "replace"].includes(pr.action.id)) {
-                              changeCaptionMode("custom");
-                              setTab(r.account.id);
-                            } else applyMediaAction(r.account, pr.action);
-                          }}
-                        >
-                          {pr.action.label}
+                        {missingTitle && (
+                          <button type="button" className="btn btn-secondary btn-sm"
+                            onClick={editVideoTitle}>
+                            Add title
+                          </button>
+                        )}
+                        {captionIssue && (
+                          <button type="button" className="btn btn-secondary btn-sm"
+                            onClick={() => editCaption(group.accounts[0])}>
+                            {missingCaption ? "Add caption" : "Edit caption"}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                  {mediaErrors.map((group) => (
+                    <li key={group.key}>
+                      <span>{group.message}</span>
+                      {group.addMedia && (
+                        <button type="button" className="btn btn-secondary btn-sm"
+                          disabled={!canAttachMedia || uploadBusy}
+                          onClick={() => fileInput.current?.click()}>
+                          Add media
                         </button>
                       )}
-                    </div>
-                  );
-                })}
-            </div>
-          )}
-          {mediaErrors.length > 0 && (
-            <div className="c2-blockers c2-merrs" role="alert">
-              {mediaErrors.map((g) => (
-                <p key={g.key} className="c2-hint over">
-                  <span className="c2-avs" aria-hidden="true">
-                    {g.accounts.slice(0, 5).map((a) => (
-                      <ChannelTile key={a.id} platform={a.platform} size={16} />
-                    ))}
-                  </span>
-                  <span>{g.message}</span>
-                </p>
-              ))}
-            </div>
+                    </li>
+                  ))}
+                </ul>
+                {canChooseMedia && (
+                  <div className="c2-issues-actions">
+                    <button type="button" className="btn btn-primary btn-sm" onClick={(event) => {
+                      fixTrigger.current = event.currentTarget;
+                      setSheetOpen(true);
+                    }}>
+                      Choose media
+                    </button>
+                  </div>
+                )}
+              </div>
+            </section>
           )}
           {mediaNotes.length > 0 && (
             <div className="c2-notes">
@@ -1220,75 +1285,10 @@ export default function ComposerV2(props) {
               renderAvatar={(a) => <IdAvatar account={a} size={36} />}
             />
           )}
-          {mtoast && (
-            <div
-              className="mtoast"
-              role="status"
-              aria-live="polite"
-              onMouseEnter={() => window.clearTimeout(toastTimer.current)}
-              onMouseLeave={startToast}
-              onFocus={() => window.clearTimeout(toastTimer.current)}
-              onBlur={startToast}
-            >
-              Media updated for {mtoast.count} account{mtoast.count === 1 ? "" : "s"}.{" "}
-              <button
-                type="button"
-                className="lnk"
-                onClick={() => {
-                  window.clearTimeout(toastTimer.current);
-                  mtoast.undo();
-                  setMtoast(null);
-                }}
-              >
-                Undo
-              </button>
-            </div>
-          )}
-          {warnGroups.length > 0 && (
-            <div className="c2-blockers gerr-l" role="alert">
-              {warnGroups.map((g) => (
-                <div key={g.key} className="gerr">
-                  <span className="bang" aria-hidden="true">
-                    !
-                  </span>
-                  <span className="gerr-t">
-                    <b>{g.title}</b>
-                    {g.detail && <span className="xs subtle">{g.detail}</span>}
-                  </span>
-                  <span className="stk">
-                    {g.accounts.slice(0, 4).map((a) => (
-                      <IdAvatar key={a.id} account={a} size={22} />
-                    ))}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-          {channelNotices.length > 0 && (
-            <div className="c2-blockers c2-channel-notices">
-              {channelNotices.map((w, i) => (
-                <p key={`n-${w.account.id}-${i}`} className="c2-hint warn">
-                  <AlertCircle size={14} />
-                  <span>
-                    <b>
-                      {accountDisplayName(w.account)} ({netName(w.account)}):
-                    </b>{" "}
-                    {w.message}
-                  </span>
-                </p>
-              ))}
-            </div>
-          )}
           <PublishBar
             blocked={block.blocked}
-            blockHint={block.hint}
+            blockHint=""
             mode={publishMode}
-            setMode={setPublishMode}
-            busy={busy}
-            submit={guardedSubmit}
-            saveAsDraft={saveAsDraft}
-            whenText={whenText}
-            zoneText={zoneLabel(timeZone)}
             date={date}
             setDate={setDate}
             time={time}
@@ -1297,10 +1297,11 @@ export default function ComposerV2(props) {
             setTimeZone={setTimeZone}
             timezones={timezones}
             minDate={minDate}
-            request={request}
             selectedAccounts={selectedAccounts}
             onSetupQueue={onSetupQueue}
-            onDiscard={onDiscard}
+            queue={queueSlot}
+            bestTime={bestTime}
+            postingTimes={postingTimes}
           />
         </form>
         <aside className="c2-pv">

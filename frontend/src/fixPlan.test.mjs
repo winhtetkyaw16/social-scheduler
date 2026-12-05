@@ -148,7 +148,7 @@ test("publishBlock: errors block posting, auto-fixed issues and warnings don't, 
   const ig = { id: "ig", platform: "instagram" },
     yt = { id: "yt", platform: "youtube" };
   assert.deepEqual(publishBlock({}), { blocked: false, accounts: 0, hint: "" });
-  // Auto-fixed (IG upscale / auto-fit) leave no problems; warnings live in channelNotices, not here.
+  // Automatic media adjustments are informational.
   assert.equal(
     publishBlock({
       mediaReport: [{ account: ig, check: { problems: [], notes: ["auto"], hints: [] } }],
@@ -377,6 +377,18 @@ test("schedule popover: Date/Time/Time zone read as inputs (border, radius, padd
   assert.ok(!/\.c2-whenpop[^{]*\.btn[^{]*\{/.test(css), "Done button untouched");
 });
 
+test("Instagram uses Reel for one video and Post for a carousel, with Story available explicitly", () => {
+  const platform = "instagram";
+  const video = { kind: "video", width: 1920, height: 1080 };
+  const photo = { kind: "photo" };
+  assert.equal(autoFormat(platform, [video]), "Reel / Video");
+  assert.equal(autoFormat(platform, [photo, video]), "Post");
+  assert.equal(autoFormat(platform, [video, video]), "Post");
+  assert.equal(effectiveFormat({ platform, stored: "Post", overridden: true, infos: [video] }), "Reel / Video");
+  assert.equal(effectiveFormat({ platform, stored: "Post", overridden: true, infos: [video, photo] }), "Post");
+  assert.equal(effectiveFormat({ platform, stored: "Story", overridden: true, infos: [video] }), "Story");
+});
+
 test("auto format never offers YouTube Community, TikTok Story, or Story", () => {
   assert.deepEqual(SUPPORTED_FORMATS.youtube, ["Reel / Video", "Short"]);
   assert.deepEqual(SUPPORTED_FORMATS.tiktok, ["Post", "Reel / Video"]);
@@ -386,7 +398,6 @@ test("auto format never offers YouTube Community, TikTok Story, or Story", () =>
     autoFormat("youtube", [{ kind: "video", width: 1920, height: 1080 }]),
     "Reel / Video",
   );
-  assert.equal(autoFormat("instagram", [{ kind: "video", width: 1920, height: 1080 }]), "Post");
   assert.equal(
     autoFormat("tiktok", [{ kind: "video", width: 1080, height: 1920 }]),
     "Reel / Video",

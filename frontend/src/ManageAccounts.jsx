@@ -28,15 +28,22 @@ import { modalLayerClass } from "./modalLayer.js";
 import "./sc/fb-picker.css";
 import {
   Check,
+  ExternalLink,
   Link2,
   LoaderCircle,
   MoreHorizontal,
+  Pencil,
   Plus,
   RefreshCw,
   Trash2,
+  TriangleAlert,
   Unplug,
   X as XIcon,
 } from "lucide-react";
+import { GroupDialog } from "./bs/ChannelPicker.jsx";
+import { ConfirmDialog, ConfirmPreview } from "./bs/ConfirmDialog.jsx";
+import { removeChannelCopy, deleteGroupCopy } from "./bs/confirmCopy.js";
+import { loadGroups, saveGroups, upsertGroup } from "./bs/channelGroups.js";
 
 const TYPE_HINTS = {
   facebook:
@@ -599,6 +606,7 @@ export default function ManageAccounts({
   ChannelBrandImage,
   posts = [],
   ownerName = "",
+  onOpenAccount,
   publishablePlatforms = new Set([
     "x",
     "linkedin",
@@ -612,6 +620,10 @@ export default function ManageAccounts({
 }) {
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
+  const [groups, setGroups] = useState(() => loadGroups(accounts));
+  const [groupDialog, setGroupDialog] = useState(null);
+  const [confirmAsk, setConfirmAsk] = useState(null);
+  useEffect(() => setGroups(loadGroups(accounts)), [accounts]);
   const channelById = useMemo(
     () => Object.fromEntries(channels.map((channel) => [channel.id, channel])),
     [channels],
@@ -698,12 +710,6 @@ export default function ManageAccounts({
         post.status !== "draft" &&
         Date.now() - new Date(post.published_at || post.scheduled_at || post.created_at) < 30 * DAY,
     ).length;
-  const ownerInitials = (ownerName || "You")
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
   const desc = {
     x: "Threads & text",
     linkedin: "Profiles & pages",
@@ -715,33 +721,58 @@ export default function ManageAccounts({
     threads: "Text posts",
   };
 
+  const active = sorted.filter((a) => a.is_active);
+  const lastPost = (account) => {
+    const times = posts
+      .filter((p) => p.connected_account_id === account.id && p.status === "published")
+      .map((p) => new Date(p.published_at || p.scheduled_at).getTime())
+      .filter(Number.isFinite);
+    if (!times.length) return "—";
+    const t = Math.max(...times);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (t >= today.getTime()) return "Today";
+    if (t >= today.getTime() - DAY) return "Yesterday";
+    return new Date(t).toLocaleDateString([], { day: "numeric", month: "short" });
+  };
+  const persistGroups = (next) => {
+    setGroups(next);
+    saveGroups(next);
+  };
+  const problem = expiring.filter((account) => health(account)[1] === "b-error");
+  const notices = expiring.map((account) => ({ account, error: health(account)[1] === "b-error" }));
+
   return (
-    <>
+    <div className="chp">
       <div className="page-head">
         <div>
           <h1>Channels</h1>
-          <p className="muted">Connect as many accounts per network as you like.</p>
+          <p>The accounts SocialCastly posts to.</p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => onConnect?.()}>
-          <Plus size={16} />
-          Connect channel
-        </button>
+        <div className="row" style={{ gap: 8 }}>
+          <button type="button" className="btn btn-secondary" onClick={() => void onChanged?.()}>
+            <RefreshCw size={15} />
+            Check all
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => onConnect?.()}>
+            <Plus size={16} />
+            Connect a channel
+          </button>
+        </div>
       </div>
-      {expiring.map((account) => (
-        <div key={account.id} className="alert warning" role="status">
-          <svg className="ico" viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 8v4M12 16h.01" />
-          </svg>
-          <div className="grow sm">
-            <b>{noticeFor(account)}</b>
-          </div>
+      {notices.map(({ account, error: bad }) => (
+        <div key={account.id} className={`ch-alert${bad ? " is-error" : ""}`} role="status">
+          <TriangleAlert size={16} />
+          <span className="grow">
+            <b>{networkLabel(account.platform)}</b> · {noticeFor(account)}
+            {bad && problem.length < active.length ? " Your other channels are fine." : ""}
+          </span>
           <button
             type="button"
             className="btn btn-sm btn-secondary"
-            onClick={() => onConnect?.(channelById[account.platform])}
+            onClick={() => onConnect?.(channelById[account.platform], { reauthId: account.platform_account_id })}
           >
-            Reconnect
+            Reconnect {networkLabel(account.platform)}
           </button>
         </div>
       ))}
@@ -750,164 +781,229 @@ export default function ManageAccounts({
           {error}
         </div>
       )}
-      {sorted.length === 0 ? (
-        <div className="card">
-          <div className="empty">
-            <div className="art">
-              <Link2 size={26} />
-            </div>
-            <h2>No channels yet</h2>
-            <p className="muted sm">Connect a network below to start scheduling.</p>
+      <div className="bs-grid">
+        <div className="card ch-card">
+          <div className="bs-ch">
+            <h2>
+              Connected channels <span className="bs-count">{active.length}</span>
+            </h2>
           </div>
-        </div>
-      ) : (
-        <div className="col" style={{ gap: 12 }}>
-          {groupByNetwork(sorted).map((group) => {
-            const channel = channelById[group.platform] || {
-              label: networkLabel(group.platform),
-              id: group.platform,
-            };
-            const n = group.accounts.length;
-            return (
-              <div key={group.platform} className="card netg">
-                <div className="netg-h">
-                  <BrandThumb
-                    channelId={group.platform}
-                    ChannelBrandImage={ChannelBrandImage}
-                    size={28}
-                  />
-                  <b className="grow">{channel.label}</b>
-                  <span className="n">
-                    {n} account{n === 1 ? "" : "s"}
-                  </span>
-                </div>
-                {group.accounts.map((account) => {
-                  const busy = busyId === account.id;
-                  const typeLabel =
-                    group.platform === "facebook"
-                      ? "Facebook Page"
-                      : account.account_type_label ||
-                        account.account_type ||
-                        `${channel.label} account`;
-                  const [label, cls] = health(account);
-                  const count = posts30(account);
-                  const needsReauth =
-                    account.is_active && (cls === "b-error" || cls === "b-warning");
-                  const reauth = () =>
-                    onConnect?.(channel, { reauthId: account.platform_account_id });
-                  const menuItems = account.is_active
-                    ? [
-                        { label: "Reconnect", icon: RefreshCw, onSelect: reauth },
-                        {
-                          label: "Disconnect",
-                          icon: Unplug,
-                          onSelect: () => void run(account.id, "disconnect"),
-                        },
-                        {
-                          label: "Remove",
-                          icon: Trash2,
-                          danger: true,
-                          onSelect: () => void run(account.id, "remove"),
-                        },
-                      ]
-                    : [
-                        {
-                          label: "Reconnect",
-                          icon: RefreshCw,
-                          onSelect: () => void run(account.id, "reconnect"),
-                        },
-                        {
-                          label: "Remove",
-                          icon: Trash2,
-                          danger: true,
-                          onSelect: () => void run(account.id, "remove"),
-                        },
-                      ];
-                  return (
-                    <div key={account.id} className="netg-r">
-                      <AccountIdentity
-                        account={account}
-                        all={sorted}
-                        size={36}
-                        sub={`${typeLabel} \u00b7 ${account.can_publish ? "" : "Can't post here yet \u00b7 "}${count} post${count === 1 ? "" : "s"} in the last 30 days`}
-                      />
-                      {!account.is_active ? (
-                        <span className="badge">Disconnected</span>
-                      ) : cls === "b-error" ? (
-                        <span className="badge b-error" title={label}>
-                          Needs reconnecting
-                        </span>
-                      ) : (
-                        <span className={`badge ${cls}`}>
-                          {label === "Healthy" ? "Connected" : label}
-                        </span>
-                      )}
-                      <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
-                        {busy && <LoaderCircle size={14} className="animate-spin" />}
-                        {(needsReauth || !account.is_active) && (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            className="btn btn-sm btn-secondary"
-                            onClick={
-                              account.is_active ? reauth : () => void run(account.id, "reconnect")
-                            }
-                          >
-                            <RefreshCw size={14} />
-                            Reconnect
-                          </button>
-                        )}
-                        <AccountRowMenu items={menuItems} disabled={busy} />
-                      </div>
-                    </div>
-                  );
-                })}
-                {publishablePlatforms.has(group.platform) && (
-                  <button type="button" className="netg-add" onClick={() => onConnect?.(channel)}>
-                    <Plus size={14} />
-                    Add another {channel.label} account
-                  </button>
-                )}
+          {sorted.length === 0 ? (
+            <div className="empty">
+              <div className="art">
+                <Link2 size={26} />
               </div>
-            );
-          })}
-        </div>
-      )}
-      <h2>Add a channel</h2>
-      <div className="grid g3">
-        {channels.map((channel) => {
-          const publishable = publishablePlatforms.has(channel.id);
-          const count = accounts.filter(
-            (account) => account.platform === channel.id && account.is_active,
-          ).length;
-          return (
-            <div
-              key={channel.id}
-              className="card row"
-              style={{ padding: 16, gap: 12, opacity: publishable ? 1 : 0.7 }}
-            >
-              <BrandThumb channelId={channel.id} ChannelBrandImage={ChannelBrandImage} size={36} />
-              <div className="grow">
-                <b>{channel.label}</b>
-                <div className="xs muted">
-                  {publishable
-                    ? count
-                      ? `${count} connected`
-                      : desc[channel.id] || "Ready to connect"
-                    : "Can't post here yet"}
-                </div>
-              </div>
-              <button
-                type="button"
-                className="btn btn-sm btn-secondary"
-                onClick={() => onConnect?.(channel)}
-              >
-                Connect
+              <h2>No channels yet</h2>
+              <p className="muted sm">Connect a network to start scheduling.</p>
+              <button type="button" className="btn btn-primary" onClick={() => onConnect?.()}>
+                <Plus size={16} />
+                Connect a channel
               </button>
             </div>
-          );
-        })}
+          ) : (
+            <div className="an-table-wrap">
+              <table className="an-table ch-table">
+                <thead>
+                  <tr>
+                    <th>Account</th>
+                    <th>Status</th>
+                    <th>Posts</th>
+                    <th>Last post</th>
+                    <th aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {sorted.map((account) => {
+                    const busy = busyId === account.id;
+                    const channel = channelById[account.platform] || { label: networkLabel(account.platform), id: account.platform };
+                    const rawType =
+                      account.platform === "facebook"
+                        ? "Facebook Page"
+                        : account.account_type_label || account.account_type || `${channel.label} account`;
+                    const typeLabel = rawType.charAt(0).toUpperCase() + rawType.slice(1);
+                    const [label, cls] = health(account);
+                    const count = posts30(account);
+                    const needsReauth = account.is_active && (cls === "b-error" || cls === "b-warning");
+                    const reauth = () => onConnect?.(channel, { reauthId: account.platform_account_id });
+                    const menuItems = [
+                      ...(onOpenAccount ? [{ label: "Open overview", icon: ExternalLink, onSelect: () => onOpenAccount(account.id) }] : []),
+                      ...(account.is_active
+                        ? [
+                            { label: "Reconnect", icon: RefreshCw, onSelect: reauth },
+                            { label: "Disconnect", icon: Unplug, onSelect: () => void run(account.id, "disconnect") },
+                          ]
+                        : [{ label: "Reconnect", icon: RefreshCw, onSelect: () => void run(account.id, "reconnect") }]),
+                      { label: "Remove", icon: Trash2, danger: true, onSelect: () => setConfirmAsk({ kind: "remove", account }) },
+                    ];
+                    const bad = account.is_active && cls === "b-error";
+                    return (
+                      <tr key={account.id} className={bad ? "is-error" : !account.is_active ? "is-off" : ""} data-bs="channel-row">
+                        <td>
+                          <button type="button" className="an-acc" onClick={() => onOpenAccount?.(account.id)}>
+                            <AccountIdentity
+                              account={account}
+                              all={sorted}
+                              size={32}
+                              sub={`${typeLabel}${account.can_publish ? "" : " \u00b7 Can\u2019t post here yet"}`}
+                            />
+                          </button>
+                        </td>
+                        <td>
+                          <span className={`ch-status ${!account.is_active ? "off" : cls === "b-error" ? "bad" : cls === "b-warning" ? "warn" : "ok"}`}>
+                            <i />
+                            {!account.is_active ? "Disconnected" : cls === "b-error" ? "Needs reconnecting" : label === "Healthy" ? "Connected" : label}
+                          </span>
+                        </td>
+                        <td className="subtle">{count ? `${count} in 30 days` : "None yet"}</td>
+                        <td className="subtle">{lastPost(account)}</td>
+                        <td>
+                          <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+                            {busy && <LoaderCircle size={14} className="animate-spin" />}
+                            {(needsReauth || !account.is_active) && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                className="btn btn-sm btn-secondary"
+                                onClick={account.is_active ? reauth : () => void run(account.id, "reconnect")}
+                              >
+                                <RefreshCw size={14} />
+                                Reconnect
+                              </button>
+                            )}
+                            <AccountRowMenu items={menuItems} disabled={busy} />
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+        <div className="bs-col">
+          <div className="card">
+            <div className="bs-ch">
+              <h2>Channel groups</h2>
+              <button type="button" className="bs-link" onClick={() => setGroupDialog({ mode: "create", n: Date.now() })} disabled={!active.length}>
+                <Plus size={14} />
+                New group
+              </button>
+            </div>
+            {groups.length ? (
+              groups.map((g) => {
+                const members = g.accountIds.map((id) => sorted.find((a) => a.id === id)).filter(Boolean);
+                return (
+                  <div className="ch-group" key={g.id}>
+                    <span className="ch-gicons">
+                      {members.slice(0, 5).map((a) => (
+                        <ChannelTile key={a.id} platform={a.platform} size={14} />
+                      ))}
+                    </span>
+                    <span className="db-ut">
+                      <b>{g.name}</b>
+                      <span className="db-usub">
+                        {members.length} channel{members.length === 1 ? "" : "s"}
+                      </span>
+                    </span>
+                    <AccountRowMenu
+                      items={[
+                        { label: "Edit", icon: Pencil, onSelect: () => setGroupDialog({ mode: "edit", group: g, n: Date.now() }) },
+                        { label: "Delete", icon: Trash2, danger: true, onSelect: () => setConfirmAsk({ kind: "group", group: g, count: members.length }) },
+                      ]}
+                    />
+                  </div>
+                );
+              })
+            ) : (
+              <div className="bs-na">
+                <b>No groups yet</b>
+                <span>Groups let you pick several channels at once when you create a post.</span>
+              </div>
+            )}
+          </div>
+          <div className="card">
+            <div className="bs-ch">
+              <h2>Add a channel</h2>
+            </div>
+            {channels.map((channel) => {
+              const publishable = publishablePlatforms.has(channel.id);
+              const count = accounts.filter((account) => account.platform === channel.id && account.is_active).length;
+              return (
+                <div key={channel.id} className="ch-add">
+                  <BrandThumb channelId={channel.id} ChannelBrandImage={ChannelBrandImage} size={28} />
+                  <span className="db-ut">
+                    <b>{channel.label}</b>
+                    <span className="db-usub">
+                      {publishable ? (count ? `${count} connected` : desc[channel.id] || "Ready to connect") : "Can\u2019t post here yet"}
+                    </span>
+                  </span>
+                  <button type="button" className="btn btn-sm btn-secondary" onClick={() => onConnect?.(channel)}>
+                    Connect
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
-    </>
+      {confirmAsk?.kind === "remove" &&
+        (() => {
+          const acc = confirmAsk.account;
+          const copy = removeChannelCopy(acc.account_name, networkLabel(acc.platform));
+          return (
+            <ConfirmDialog
+              title={copy.title}
+              body={copy.body}
+              confirmLabel={copy.confirm}
+              busyLabel={copy.busy}
+              busy={busyId === acc.id}
+              onCancel={() => setConfirmAsk(null)}
+              onConfirm={async () => {
+                await run(acc.id, "remove");
+                setConfirmAsk(null);
+              }}
+            >
+              <div className="cfd-preview">
+                <AccountIdentity account={acc} />
+              </div>
+            </ConfirmDialog>
+          );
+        })()}
+      {confirmAsk?.kind === "group" &&
+        (() => {
+          const copy = deleteGroupCopy(confirmAsk.group.name, confirmAsk.count);
+          return (
+            <ConfirmDialog
+              title={copy.title}
+              body={copy.body}
+              confirmLabel={copy.confirm}
+              busyLabel={copy.busy}
+              onCancel={() => setConfirmAsk(null)}
+              onConfirm={() => {
+                persistGroups(groups.filter((x) => x.id !== confirmAsk.group.id));
+                setConfirmAsk(null);
+              }}
+            />
+          );
+        })()}
+      {groupDialog ? (
+        <GroupDialog
+          key={groupDialog.n}
+          accounts={active}
+          groups={groups}
+          initial={groupDialog}
+          onClose={() => setGroupDialog(null)}
+          onDelete={(id) => persistGroups(groups.filter((g) => g.id !== id))}
+          onSave={(draft) => {
+            const result = upsertGroup(groups, draft);
+            if (result.error) return result;
+            persistGroups(result.groups);
+            setGroupDialog(null);
+            return result;
+          }}
+        />
+      ) : null}
+    </div>
   );
 }

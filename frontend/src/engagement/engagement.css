@@ -47,6 +47,14 @@
 
 .eng-scroll { flex: 1; overflow: auto; min-height: 0; }
 .eng-preview { padding: 24px; border-bottom: 1px solid var(--border); }
+.eng-single-preview .eng-who { gap: 12px; }
+.eng-single-preview .eng-who > div > div { display: flex; align-items: center; gap: 5px; color: var(--secondary); font-size: 12px; }
+.eng-single-preview .eng-copy { margin: 16px 0 0; overflow-wrap: anywhere; }
+.eng-single-preview .eng-media { height: 220px; }
+.eng-single-preview .eng-media.is-single { display: block; }
+.eng-single-preview .eng-media-main { background: var(--subtle); }
+.eng-single-preview .eng-media-main img, .eng-single-preview .eng-media-main video { object-fit: contain; }
+.eng-media video, .eng-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .eng-preview.is-compact { padding-top: 16px; padding-bottom: 16px; }
 .eng-who { display: flex; align-items: center; gap: 12px; }
 .eng-who b { font-size: 14px; }
@@ -386,7 +394,6 @@ html.dark .eng-banner-icon, [data-theme="dark"] .eng-banner-icon { background: r
   overflow: hidden; overflow-wrap: anywhere;
 }
 .eng-context-kicker { display: flex; align-items: center; gap: 4px; }
-.eng-inbox-tip { padding: 12px 20px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .eng-state-card { min-height: 420px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .eng-confirm-fixed { position: fixed; }
 .eng-head-phone {
@@ -443,8 +450,7 @@ html.dark .eng-banner-icon, [data-theme="dark"] .eng-banner-icon { background: r
   }
   .eng-inbox[data-pane="detail"] .eng-sheet-head,
   .eng-inbox[data-pane="detail"] .eng-commenter { display: flex; }
-  .eng-inbox[data-pane="detail"] .eng-detail-head,
-  .eng-inbox[data-pane="detail"] .eng-inbox-tip { display: none; }
+  .eng-inbox[data-pane="detail"] .eng-detail-head { display: none; }
   .eng-back-auto { min-height: 40px; min-width: 0; width: auto; }
   .eng-menu-mobile { right: 8px; top: 48px; }
   .eng-detail-actions .btn { height: 32px; min-height: 32px; }

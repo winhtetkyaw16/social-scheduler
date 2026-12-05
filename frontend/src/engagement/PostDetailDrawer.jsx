@@ -1,4 +1,4 @@
-// Post detail drawer: Insights and Comments for one published group of posts.
+// Post detail drawer: Insights and Comments for one account’s post.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart3,
@@ -17,18 +17,18 @@ import {
   X,
 } from "lucide-react";
 import { Avatar, ChannelTile } from "../sc/ui.jsx";
+import { isVideoUrl } from "../bs/dayDialogModel.js";
 import useBodyScrollLock from "../useBodyScrollLock.js";
+import { focusNoScroll } from "../scrollLock.js";
 import { syncPostsAndRefresh } from "./syncRefresh.js";
 import { remotePostStatusLabel } from "../postStatus.js";
 import {
   COPY,
   commentActionError,
   INSIGHT_METRICS,
-  NETWORK_MEMORY_KEY,
   accountAccess,
   buildInsightView,
   buildTargets,
-  chipCount,
   commentActions,
   commentsPresentation,
   commentsTabEnabled,
@@ -43,8 +43,8 @@ import {
   metricsFromSnapshot,
   networkName,
   normalizeThread,
-  pickCommentTarget,
   publishedLabel,
+  postWhenLabel,
   refreshAllowed,
   replyHint,
   replyPostedToast,
@@ -72,26 +72,29 @@ function likesLabel(count) {
 
 function MediaBlock({ urls, compact }) {
   const list = (urls || []).filter(Boolean);
+  const media = (url) => isVideoUrl(url) ? (
+    <video src={url} controls={!compact} preload="metadata" playsInline muted={compact} />
+  ) : <img src={url} alt="" />;
   if (!list.length) return null;
   if (compact) {
     return (
       <div className="eng-thumb">
-        <img src={list[0]} alt="" />
+        {media(list[0])}
         <span>{`1/${list.length}`}</span>
       </div>
     );
   }
   const extra = Math.max(0, list.length - 3);
   return (
-    <div className="eng-media">
-      <div className="eng-media-main">{list[0] ? <img src={list[0]} alt="" /> : null}</div>
-      <div className="eng-media-side">
-        <div>{list[1] ? <img src={list[1]} alt="" /> : null}</div>
+    <div className={`eng-media${list.length === 1 ? " is-single" : ""}`}>
+      <div className="eng-media-main">{media(list[0])}</div>
+      {list.length > 1 && <div className="eng-media-side">
+        <div>{list[1] ? media(list[1]) : null}</div>
         <div className="eng-media-more">
-          {list[2] ? <img src={list[2]} alt="" /> : null}
+          {list[2] ? media(list[2]) : null}
           {extra > 0 ? <span>{`+${extra}`}</span> : null}
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -140,7 +143,6 @@ function AccessBanner({ access, network, handle, onReconnect }) {
 
 export default function PostDetailDrawer({
   post,
-  posts = [],
   accounts = [],
   client,
   xEnabled = false,
@@ -155,7 +157,7 @@ export default function PostDetailDrawer({
   onRemotePostDeleted,
 }) {
   useBodyScrollLock(true);
-  const targets = useMemo(() => buildTargets(post, posts, accounts), [post, posts, accounts]);
+  const targets = useMemo(() => buildTargets(post, post ? [post] : [], accounts), [post, accounts]);
   const targetIds = targets.map((target) => target.key).join(",");
   const [threads, setThreads] = useState({});
   const [snapshots, setSnapshots] = useState({});
@@ -178,12 +180,7 @@ export default function PostDetailDrawer({
     viewportTier(typeof window === "undefined" ? 1440 : window.innerWidth),
   );
   const panelRef = useRef(null);
-  const selectedChipRef = useRef(null);
   const phone = tier === "phone";
-
-  useEffect(() => {
-    selectedChipRef.current?.scrollIntoView({ inline: "nearest", block: "nearest" });
-  }, [selected, tab]);
 
   useEffect(() => {
     const onResize = () => setTier(viewportTier(window.innerWidth));
@@ -264,13 +261,7 @@ export default function PostDetailDrawer({
     if (phase !== "ready") return;
     setSelected((prev) => {
       if (prev && targets.some((target) => target.key === prev)) return prev;
-      let remembered = "";
-      try {
-        remembered = localStorage.getItem(NETWORK_MEMORY_KEY) || "";
-      } catch {
-        remembered = "";
-      }
-      return pickCommentTarget(targets, threads, remembered);
+      return targets[0]?.key || "";
     });
   }, [phase, targetIds, targets, threads]);
 
@@ -284,7 +275,7 @@ export default function PostDetailDrawer({
   }, [commentsOn, tab, post]);
 
   useEffect(() => {
-    panelRef.current?.focus();
+    focusNoScroll(panelRef.current);
   }, [post?.id]);
 
   useEffect(() => {
@@ -315,21 +306,12 @@ export default function PostDetailDrawer({
     error: insightError,
   });
   const tabCount = tabCommentCount(targets, threads, snapshots, xEnabled);
-  const urls = [...new Set((targets.length ? targets : [{ post }]).flatMap((target) => target.post?.media_urls || post?.media_urls || []))];
-  const previewTarget = tab === "comments" ? selectedTarget : targets.find((target) => target.key === String(post?.id));
+  const urls = post?.media_urls || [];
+  const previewTarget = targets[0] || null;
   const who = previewTarget?.name || "Account";
-  const when = remotePostStatusLabel(previewTarget?.post || post, previewTarget?.account) || publishedLabel(publishedAt);
+  const when = remotePostStatusLabel(previewTarget?.post || post, previewTarget?.account) || postWhenLabel(previewTarget?.post || post) || publishedLabel(publishedAt);
   const compact = tab === "comments" && !expanded;
 
-  function choose(key) {
-    setSelected(key);
-    setReplyId(null);
-    try {
-      localStorage.setItem(NETWORK_MEMORY_KEY, key);
-    } catch {
-      /* The choice still applies for this visit. */
-    }
-  }
 
   function tell(title, kind) {
     notify?.({ title, message: "", kind });
@@ -551,7 +533,7 @@ export default function PostDetailDrawer({
             )
           ) : (
             <>
-            <div className={`eng-preview${compact ? " is-compact" : ""}`}>
+            <div className={`eng-preview eng-single-preview${compact ? " is-compact" : ""}`}>
               {compact ? (
                 <div className="eng-compact">
                   <div className="eng-compact-main">
@@ -578,6 +560,7 @@ export default function PostDetailDrawer({
                     <div>
                       <b>{who}</b>
                       <div>
+                        {previewTarget && <><Glyph network={previewTarget.network} size={14} /> {networkName(previewTarget.network)} · </>}
                         <span>{when}</span>
                       </div>
                     </div>
@@ -591,16 +574,7 @@ export default function PostDetailDrawer({
                   ) : null}
                 </>
               )}
-              <div className="eng-kicker">Posted to</div>
-              <div className="eng-chips">
-                {targets.map((target) => (
-                  <span className="eng-netchip" key={target.key}>
-                    <Glyph network={target.network} size={16} />
-                    {networkName(target.network)}
-                    {target.failed ? <span className="eng-failed">· Failed</span> : null}
-                  </span>
-                ))}
-              </div>
+
             </div>
 
           <div className="eng-tabs" role="tablist">
@@ -715,27 +689,6 @@ export default function PostDetailDrawer({
               {selectedTarget ? (
                 <>
                   <div className="eng-switch-block">
-                  <div className="eng-switch" role="tablist" aria-label="Networks">
-                    {targets.map((target) => {
-                      const count = chipCount(target, threads, snapshots, xEnabled);
-                      const on = target.key === selectedTarget.key;
-                      return (
-                        <button
-                          type="button"
-                          key={target.key}
-                          role="tab"
-                          aria-selected={on}
-                          className={on ? "is-on" : ""}
-                          ref={on ? selectedChipRef : null}
-                          onClick={() => choose(target.key)}
-                        >
-                          <Glyph network={target.network} size={14} />
-                          {networkName(target.network)}
-                          {count == null ? null : <span className="eng-chip-count">{formatCount(count)}</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
                   {presentation?.banner ? (
                     <AccessBanner
                       access={access}

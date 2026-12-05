@@ -8,7 +8,6 @@ import { useObjectUrl } from "./objectUrl.js";
 import { accessTokenExpiresAtMs } from "./accessToken.js";
 import { channelConnectionError, connectionError, readSessionRefresh, rejectedWorkspaceSession, requestError } from "./requestErrors.js";
 import {
-  actionIndices,
   autoSplit,
   checkMedia,
   cropIndices,
@@ -33,6 +32,10 @@ import Landing from "./Landing.jsx";
 import ComposerV2 from "./ComposerV2.jsx";
 import useBodyScrollLock from "./useBodyScrollLock.js";
 import { cleanFbHash } from "./scrollLock.js";
+import { ConfirmDialog, ConfirmPreview } from "./bs/ConfirmDialog.jsx";
+import { CONFIRM_COPY } from "./bs/confirmCopy.js";
+import Toaster from "./bs/Toaster.jsx";
+import { toastStore } from "./bs/toastModel.js";
 
 if (typeof window !== "undefined") cleanFbHash(window.location, window.history);
 import ModalPortal from "./ModalPortal.jsx";
@@ -114,10 +117,7 @@ import "./theme/design-scoped.css";
 import "./sc/sc-shell.css";
 import brandMark from "./assets/brand/socialcastly-mark-256.png";
 import {
-  Dashboard as ScDashboard,
-  Analytics as ScAnalytics,
   Settings as ScSettings,
-  Team as ScTeam,
   MediaLibrary as ScMedia,
   Onboarding as ScOnboarding,
   States as ScStates,
@@ -126,12 +126,21 @@ import { Avatar as ScAvatar, Ch as ScCh } from "./sc/ui.jsx";
 import { resolveApiBase, resolveApiOrigin } from "./apiBase.js";
 import { showsAppShell } from "./sessionGate.js";
 import { createEngagementClient } from "./api/engagement.js";
+import BlueSlateDashboard from "./bs/Dashboard.jsx";
+import BlueSlateAnalytics from "./bs/AnalyticsPage.jsx";
+import BlueSlateTeam from "./bs/TeamPage.jsx";
 import { countBadge, readXEnabled } from "./engagement/model.js";
 import PostDetailDrawer from "./engagement/PostDetailDrawer.jsx";
 import InboxPage from "./engagement/InboxPage.jsx";
 import { AppMenu, AppSidebar, AppTopbar } from "./engagement/AppNav.jsx";
 import "./engagement/engagement.css";
 import "./engagement/nav.css";
+import "./theme/preview-legacy.css";
+import "./bs/blue-slate.css";
+import "./bs/screens.css";
+import AccountPanel from "./bs/AccountPanel.jsx";
+import CommunityPage from "./bs/CommunityPage.jsx";
+import { navItemFor } from "./navModel.js";
 
 const API_BASE = resolveApiBase(import.meta.env);
 const API_ORIGIN = resolveApiOrigin(API_BASE, window.location.origin);
@@ -494,34 +503,6 @@ function makeIdempotencyKey() {
   return crypto.randomUUID
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
-function Toast({ toast, onClose }) {
-  if (!toast) return null;
-  const success = toast.kind === "success";
-  return (
-    <div
-      role="status"
-      className={`fixed bottom-5 right-5 z-[100] flex max-w-sm items-start gap-3 rounded-2xl border p-4 shadow-2xl animate-fade-up ${success ? "border-emerald-200 bg-white text-slate-900" : "border-rose-200 bg-white text-slate-900"}`}
-    >
-      {success ? (
-        <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-500" />
-      ) : (
-        <CircleHelp className="mt-0.5 h-5 w-5 text-rose-500" />
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold">{toast.title}</p>
-        <p className="mt-1 text-xs leading-5 text-slate-500">{toast.message}</p>
-      </div>
-      <button
-        onClick={onClose}
-        aria-label="Dismiss notification"
-        className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
-      >
-        <XIcon size={15} />
-      </button>
-    </div>
-  );
 }
 
 function AuthScreen({
@@ -1548,6 +1529,7 @@ function App() {
   const [formatOverridesByAccount, setFormatOverridesByAccount] = useState({});
   const [platformSettingsByAccount, setPlatformSettingsByAccount] = useState({});
   const [caption, setCaption] = useState("");
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [captionMode, setCaptionMode] = useState("universal");
   const [captionsByAccount, setCaptionsByAccount] = useState({});
   const [captionsByNetwork, setCaptionsByNetwork] = useState({});
@@ -1581,7 +1563,6 @@ function App() {
   const [saving, setSaving] = useState(false);
   const [loadingAccounts, setLoadingAccounts] = useState(false);
   const [uploadBusy, setUploadBusy] = useState(false);
-  const [toast, setToast] = useState(null);
   const [editingDraftId, setEditingDraftId] = useState("");
   const [quickTool, setQuickTool] = useState(null);
   const [quickFile, setQuickFile] = useState(null);
@@ -1628,6 +1609,8 @@ function App() {
   const [navOpts, setNavOpts] = useState(null);
   const [approvalItems, setApprovalItems] = useState([]);
   const [draftCount, setDraftCount] = useState(0);
+  // Account overview panel (opened from the sidebar "Your channels" list or a channel row).
+  const [accountPanelId, setAccountPanelId] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
   useBodyScrollLock(moreOpen);
   const [inboxUnread, setInboxUnread] = useState(0);
@@ -1643,14 +1626,11 @@ function App() {
   const detailFromPosts = useRef(false);
   const unreadRequest = useRef(0);
   const [remember, setRemember] = useState(true);
-  const toastTimer = useRef(null);
   const mediaUrls = useRef(new Map());
   const formatOverridesRef = useRef({});
 
   const notify = useCallback((next) => {
-    setToast(next);
-    window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 5500);
+    if (next) toastStore.show(next);
   }, []);
   const authenticatedFetch = useCallback(
     (path, options = {}) => api(path, { ...options, token }),
@@ -1699,7 +1679,6 @@ function App() {
 
   useEffect(
     () => () => {
-      window.clearTimeout(toastTimer.current);
       mediaUrls.current.forEach((url) => URL.revokeObjectURL(url));
     },
     [],
@@ -1794,7 +1773,7 @@ function App() {
   const previewAccount =
     selectedAccounts.find((item) => item.id === previewId) || selectedAccounts[0] || null;
   const previewChannel = CHANNELS.find((item) => item.id === previewAccount?.platform) || null;
-  // Derived every render from the account's current picks (fixPlan.effectiveFormat) unless the user chose a format.
+  // Resolve the publishing format from the user's choice and the account's current media.
   const formatForAccount = (account) =>
     effectiveFormat({
       platform: account?.platform,
@@ -1938,6 +1917,7 @@ function App() {
           limit,
           hasVideo,
           mediaCount: media.length,
+          videoTitle: title,
         });
         // Media mixing, counts, Instagram shape and video length rules live in mediaRules.js (the "Media needs a few
         // changes" panel + Fix for me). Only file-level limits that can't be fixed automatically stay here.
@@ -1979,7 +1959,7 @@ function App() {
             const isMp4 = ext ? ext === "mp4" : typeof v !== "string" && /mp4/i.test(v.type || "");
             if (!isMp4 && (ext || typeof v !== "string"))
               warnings.push(
-                `X accepts videos as MP4 only. ${nameOf(v) || "This video"} is ${(ext || v.type || "another format").toUpperCase()}; convert it to MP4.`,
+                `Convert ${nameOf(v) || "this video"} to MP4.`,
               );
             if (sizeOf(v) > 8 * 1024 ** 3)
               warnings.push(
@@ -2015,7 +1995,7 @@ function App() {
               : typeof p === "string" || /^image\/(jpe?g|png|webp)$/i.test(p.type || "");
             if (!ok)
               warnings.push(
-                `X accepts JPG, PNG, GIF or WEBP photos. ${nameOf(p) || "This photo"} is ${(ext || p.type || "another format").toUpperCase()}; re-save it as JPG or PNG.`,
+                `Replace ${nameOf(p) || "this photo"} with a JPG or PNG.`,
               );
             if (sizeOf(p) > 5 * 1024 * 1024)
               warnings.push(
@@ -2038,7 +2018,7 @@ function App() {
             const isMp4 = ext ? ext === "mp4" : typeof v !== "string" && /mp4/i.test(v.type || "");
             if (!isMp4 && !["mov", "m4v"].includes(ext) && (ext || typeof v !== "string"))
               warnings.push(
-                `LinkedIn accepts videos as MP4 (MOV is converted). ${nameOf(v) || "This video"} is ${(ext || v.type || "another format").toUpperCase()}; convert it to MP4.`,
+                `Convert ${nameOf(v) || "this video"} to MP4.`,
               );
             if (typeof v !== "string" && (v.size < 75 * 1024 || v.size > 500 * 1024 * 1024))
               warnings.push(
@@ -2057,7 +2037,7 @@ function App() {
               : typeof p === "string" || /^image\/(jpe?g|png|gif|webp)$/i.test(p.type || "");
             if (!okType)
               warnings.push(
-                `LinkedIn accepts JPG, PNG or GIF photos. ${nameOf(p) || "This photo"} is ${(ext || p.type || "another format").toUpperCase()}; re-save it as JPG or PNG.`,
+                `Replace ${nameOf(p) || "this photo"} with a JPG or PNG.`,
               );
             const d = mediaDims[mediaKey(p)];
             if (d?.width && d?.height && d.width * d.height >= 36152320)
@@ -2075,6 +2055,7 @@ function App() {
       captionsByNetwork,
       useUniversalCaptionByAccount,
       caption,
+      title,
       channelFiles,
       channelMediaUrlsByAccount,
       useSharedMediaByAccount,
@@ -2085,36 +2066,6 @@ function App() {
       mediaDims,
       sharedInfos,
       mediaSelectionByAccount,
-    ],
-  );
-
-  // Non-blocking tips shown under the composer (publishing still allowed).
-  const channelNotices = useMemo(
-    () =>
-      selectedAccounts.flatMap((account) => {
-        if (account.platform !== "instagram") return [];
-        const media = mediaForAccount(account);
-        const notices = [];
-        // A feed Post with one video is an Instagram Reel that is also shared to the feed. Story and Reel do not use this notice.
-        if (formatForAccount(account) === "Post" && media.length === 1 && isVideoMedia(media[0]))
-          notices.push({
-            account,
-            message: "This video will be published as an Instagram Reel (also shared to the feed).",
-          });
-        return notices;
-      }),
-    [
-      selectedAccounts,
-      captionMode,
-      channelFiles,
-      channelMediaUrlsByAccount,
-      useSharedMediaByAccount,
-      files,
-      libraryMediaUrls,
-      mediaSelectionByAccount,
-      formatsByAccount,
-      formatOverridesByAccount,
-      mediaDims,
     ],
   );
 
@@ -2207,21 +2158,6 @@ function App() {
         setSelectedIds(snapshot.selectedIds);
       },
     };
-  };
-  // One "Review" action for one account.
-  const applyMediaAction = (account, action) => {
-    if (action.id === "crop") {
-      setCropOkByAccount((cur) => ({ ...cur, [account.id]: true }));
-      return;
-    }
-    const picks = actionIndices(action.id, account.platform, sharedInfos);
-    if (picks) {
-      setAccountMediaKeys(
-        account.id,
-        picks.map((i) => mediaKeyOf(sharedMedia[i])),
-      );
-      if (captionMode !== "custom") changeCaptionMode("custom");
-    }
   };
   // Instagram crop tweak (ratio chip + per-photo position). Stored per account and applied only when Instagram
   // publishes (server-side), so Facebook and every other network keep the original files.
@@ -2328,8 +2264,30 @@ function App() {
     detailFromPosts.current = false;
     setDetailPostId("");
   }
+  function discardComposer() {
+    setCaption("");
+    setCaptionsByAccount({});
+    setCaptionsByNetwork({});
+    setUseUniversalCaptionByAccount({});
+    setCaptionMode("universal");
+    setTitle("");
+    setFiles([]);
+    setLibraryMediaUrls([]);
+    setChannelFiles({});
+    setChannelMediaUrlsByAccount({});
+    setMediaSelectionByAccount({});
+    setCropOkByAccount({});
+    setIgCropByAccount({});
+    setEditingDraftId("");
+  }
+
   function goToTab(rawTab, opts) {
     let tab = rawTab === "publish" ? "calendar" : rawTab === "insights" ? "analytics" : rawTab;
+    // Drafts lives under Queue now (Queue > Drafts tab).
+    if (tab === "drafts") {
+      tab = "queue";
+      opts = { ...(opts || {}), tab: "drafts" };
+    }
     if (tab === "billing" || tab === "notifications" || tab === "profile") {
       setSettingsTab(tab);
       tab = "settings";
@@ -2356,6 +2314,7 @@ function App() {
         "states",
         "biolink",
         "inbox",
+        "community",
       ].includes(tab)
     ) {
       if (["calendar", "week", "posts", "queue", "drafts", "approvals"].includes(tab)) {
@@ -2376,7 +2335,7 @@ function App() {
   function handleAuthenticated(result, submitted) {
     setSessionNotice("");
     const accessToken = result?.access_token;
-    if (!accessToken) throw new Error("The sign-in response did not include an access token.");
+    if (!accessToken) throw new Error("Sign-in didn’t finish. Please try again.");
     const nextUser = {
       full_name: result.full_name || submitted.full_name,
       workspace_name: result.workspace_name || submitted.workspace_name,
@@ -2489,7 +2448,8 @@ function App() {
     );
   }
 
-  async function saveAsDraft() {
+  async function saveAsDraft(options = {}) {
+    const forApproval = options?.forApproval === true;
     if (
       !caption.trim() &&
       !Object.values(captionsByAccount).some((value) => String(value || "").trim()) &&
@@ -2534,7 +2494,11 @@ function App() {
         selectedIds,
         formatsByAccount: {
           ...formatsByAccount,
-          ...Object.fromEntries(selectedAccounts.map((a) => [a.id, formatForAccount(a)])),
+          ...Object.fromEntries(
+            selectedAccounts
+              .filter((a) => !formatOverridesByAccount[a.id])
+              .map((a) => [a.id, formatForAccount(a)]),
+          ),
         },
         formatOverridesByAccount,
         platformSettingsByAccount,
@@ -2559,16 +2523,26 @@ function App() {
       };
       const draftKey = String(editingDraftId || "");
       if (draftKey.startsWith("local-")) removeLocalDraft(draftKey);
+      let savedDraft = null;
       if (draftKey && !draftKey.startsWith("local-")) {
-        await authenticatedFetch(`/publish/drafts/${draftKey}`, {
+        savedDraft = await authenticatedFetch(`/publish/drafts/${draftKey}`, {
           method: "PATCH",
           body: JSON.stringify(payload),
         });
       } else {
-        await authenticatedFetch("/publish/drafts", {
+        savedDraft = await authenticatedFetch("/publish/drafts", {
           method: "POST",
           body: JSON.stringify(payload),
         });
+      }
+      const savedId = savedDraft?.id || (draftKey && !draftKey.startsWith("local-") ? draftKey : "");
+      if (forApproval) {
+        if (!savedId) throw new Error("We saved your draft but couldn’t send it for approval. Open it from Queue → Drafts and try again.");
+        try {
+          await authenticatedFetch(`/publish/drafts/${savedId}/submit`, { method: "POST" });
+        } catch {
+          throw new Error("We saved your draft but couldn’t send it for approval. Open it from Queue → Drafts and try again.");
+        }
       }
       setEditingDraftId("");
       setFiles([]);
@@ -2600,13 +2574,17 @@ function App() {
         }).format(new Date(Date.now() + 60 * 60 * 1000)),
       );
       setTimeZone(localZone);
-      notify({
-        title: "Draft saved",
-        message: "It’s stored in your workspace under Publish → Drafts.",
-        kind: "success",
-      });
+      notify(
+        forApproval
+          ? { title: "Sent for approval", message: "It’s waiting in Approvals for a teammate to check.", kind: "success" }
+          : { title: "Draft saved", message: "It’s in Queue → Drafts.", kind: "success" },
+      );
+      if (forApproval) void loadWorkspace(token);
     } catch (error) {
-      notify({ title: "Couldn’t save draft", message: error.message || "Please try again." });
+      notify({
+        title: forApproval ? "Couldn’t send for approval" : "Couldn’t save draft",
+        message: error.message || "Please try again.",
+      });
     } finally {
       setUploadBusy(false);
       setSaving(false);
@@ -2872,6 +2850,7 @@ function App() {
                 format: formatForAccount(account),
                 settings: platformSettingsByAccount[account.id] || {},
                 mode,
+                ...(account.platform === "youtube" ? { video_title: title.trim() } : {}),
                 ...(pickedUrls[account.id]
                   ? { mediaSelectionByAccount: { [account.id]: pickedUrls[account.id] } }
                   : {}),
@@ -3035,7 +3014,7 @@ function App() {
     if (!selectedAccounts.length) return [];
     const targets = selectedAccounts.map((account) => ({
       platform: account.platform,
-      format: formatOverridesByAccount[account.id] ? formatForAccount(account) : "Post",
+      format: formatOverridesByAccount[account.id] ? formatsByAccount[account.id] || "Post" : "Post",
     }));
     const { accepted, message } = limitVideoAttachments(sharedMedia, incoming, targets);
     if (message) notify({ title: message });
@@ -3223,7 +3202,7 @@ function App() {
           remember={remember}
           setRemember={setRemember}
         />
-        <Toast toast={toast} onClose={() => setToast(null)} />
+        <Toaster />
       </>
     );
 
@@ -3295,8 +3274,7 @@ function App() {
     drafts: draftCount,
     approvals: approvalItems.length,
   };
-  const navActive = (id) =>
-    activeTab === id || (id === "calendar" && ["week", "posts"].includes(activeTab));
+  const navActive = (id) => navItemFor(activeTab) === id;
   const navCountsAll = { ...navCounts, inbox: inboxUnread };
   function openNav() {
     setMoreOpen(true);
@@ -3319,6 +3297,12 @@ function App() {
     dark,
     onToggleTheme: () => setDark((value) => !value),
     onSignOut: logout,
+    user,
+    accounts,
+    posts,
+    activeAccountId: accountPanelId,
+    onOpenAccount: (id) => setAccountPanelId(id),
+    onConnectChannel: () => connect(),
   };
   const publishViews = ["calendar", "week", "posts", "queue", "drafts", "approvals", "library"];
   const activeChannels = accounts.filter((account) => account.is_active !== false);
@@ -3335,9 +3319,15 @@ function App() {
             onNotifications={() => goToTab("notifications")}
             onNewPost={() => openStudio()}
             onAccount={() => goToTab("settings")}
+            onNavigate={(id) => goToTab(id)}
+            onSignOut={logout}
             user={user}
             inboxUnread={inboxUnread}
             onOpenMenu={openNav}
+            posts={posts}
+            accounts={accounts}
+            onOpenPost={(post) => openPostDetails(post)}
+            onOpenAccount={(id) => setAccountPanelId(id)}
           />
 
           <div className="content">
@@ -3355,7 +3345,7 @@ function App() {
             )}
             {activeTab === "home" ? (
               <RenderErrorBoundary scope="Dashboard">
-                <ScDashboard
+                <BlueSlateDashboard
                   user={user}
                   accounts={accounts}
                   posts={posts}
@@ -3364,7 +3354,14 @@ function App() {
                   openStudio={openStudio}
                   onRetryPost={retryQueuedPost}
                   request={authenticatedFetch}
+                  client={engagementClient}
                   onOpenPost={(p) => openPostDetails(p)}
+                  onOpenAccount={(id) => setAccountPanelId(id)}
+                  onReconnect={(account) => {
+                    const channel = CHANNELS.find((item) => item.id === account?.platform);
+                    if (channel) connect(channel, { reauthId: account.platform_account_id });
+                    else goToTab("accounts");
+                  }}
                   onPostDeleted={handlePostDeleted}
                 />
               </RenderErrorBoundary>
@@ -3414,14 +3411,20 @@ function App() {
               </RenderErrorBoundary>
             ) : activeTab === "analytics" ? (
               <RenderErrorBoundary scope="Analytics">
-                <ScAnalytics posts={posts} accounts={accounts} />
+                <BlueSlateAnalytics
+                  posts={posts}
+                  accounts={accounts}
+                  client={engagementClient}
+                  onOpenPost={(p) => openPostDetails(p)}
+                  onOpenAccount={(id) => setAccountPanelId(id)}
+                />
               </RenderErrorBoundary>
             ) : activeTab === "media" ? (
               <RenderErrorBoundary scope="Media library">
                 <ScMedia request={authenticatedFetch} onUseAsset={selectedAccounts.length ? useLibraryAsset : undefined} />
               </RenderErrorBoundary>
             ) : activeTab === "team" ? (
-              <ScTeam user={user} accounts={accounts} />
+              <BlueSlateTeam user={user} accounts={accounts} />
             ) : activeTab === "settings" ? (
               <ScSettings
                 tab={settingsTab}
@@ -3447,6 +3450,10 @@ function App() {
               <RenderErrorBoundary scope="Bio Link dashboard">
                 <BioLinkDashboard user={user} accounts={accounts} posts={posts} />
               </RenderErrorBoundary>
+            ) : activeTab === "community" ? (
+              <RenderErrorBoundary scope="Community">
+                <CommunityPage />
+              </RenderErrorBoundary>
             ) : activeTab === "accounts" ? (
               <>
                 <ManageAccounts
@@ -3459,6 +3466,7 @@ function App() {
                   onChanged={() => loadWorkspace(token)}
                   ChannelBrandImage={ChannelBrandImage}
                   publishablePlatforms={PUBLISHABLE_PLATFORMS}
+                  onOpenAccount={(id) => setAccountPanelId(id)}
                 />
               </>
             ) : (
@@ -3489,9 +3497,7 @@ function App() {
                     mediaSelectionByAccount={mediaSelectionByAccount}
                     setAccountMediaKeys={setAccountMediaKeys}
                     applyMediaFix={applyMediaFix}
-                    applyMediaAction={applyMediaAction}
                     channelWarnings={channelWarnings}
-                    channelNotices={channelNotices}
                     igCropByAccount={igCropByAccount}
                     onIgCrop={setIgCrop}
                     templates={COMPOSER_TEMPLATES}
@@ -3533,7 +3539,10 @@ function App() {
                     saving={saving}
                     uploadBusy={uploadBusy}
                     loadingAccounts={loadingAccounts}
-                    saveAsDraft={saveAsDraft}
+                    saveAsDraft={() => saveAsDraft()}
+                    saveForApproval={() => saveAsDraft({ forApproval: true })}
+                    posts={posts}
+                    client={engagementClient}
                     submit={(m) => {
                       setScheduleMode(m);
                       void createPost({ preventDefault() {} }, m);
@@ -3543,25 +3552,11 @@ function App() {
                     request={authenticatedFetch}
                     onSetupQueue={() => goToTab("queue")}
                     onDiscard={() => {
-                      if (
-                        (caption || files.length || libraryMediaUrls.length) &&
-                        !window.confirm("Discard this post?")
-                      )
+                      if (caption || files.length || libraryMediaUrls.length) {
+                        setConfirmDiscard(true);
                         return;
-                      setCaption("");
-                      setCaptionsByAccount({});
-                      setCaptionsByNetwork({});
-                      setUseUniversalCaptionByAccount({});
-                      setCaptionMode("universal");
-                      setTitle("");
-                      setFiles([]);
-                      setLibraryMediaUrls([]);
-                      setChannelFiles({});
-                      setChannelMediaUrlsByAccount({});
-                      setMediaSelectionByAccount({});
-                      setCropOkByAccount({});
-                      setIgCropByAccount({});
-                      setEditingDraftId("");
+                      }
+                      discardComposer();
                     }}
                     previewId={previewId}
                     setPreviewId={setPreviewId}
@@ -3572,6 +3567,27 @@ function App() {
           </div>
         </div>
       </div>
+      {confirmDiscard && (
+        <ConfirmDialog
+          title={CONFIRM_COPY.discardPost.title}
+          body={CONFIRM_COPY.discardPost.body}
+          confirmLabel={CONFIRM_COPY.discardPost.confirm}
+          busyLabel={CONFIRM_COPY.discardPost.busy}
+          cancelLabel={CONFIRM_COPY.discardPost.cancel}
+          onCancel={() => setConfirmDiscard(false)}
+          onConfirm={() => {
+            setConfirmDiscard(false);
+            discardComposer();
+          }}
+        >
+          <ConfirmPreview
+            thumb={libraryMediaUrls[0] || ""}
+            tileLabel={files.length ? `${files.length} file${files.length === 1 ? "" : "s"}` : "Text only"}
+            text={caption}
+            empty="No caption yet"
+          />
+        </ConfirmDialog>
+      )}
       <AppMenu open={moreOpen} onClose={closeNav} {...navProps} />
       <QuickStudioDialog
         tool={quickTool}
@@ -3633,11 +3649,38 @@ function App() {
         busy={connectBusy}
         error={connectError}
       />
-      <Toast toast={toast} onClose={() => setToast(null)} />
+      <Toaster />
+      {accountPanelId ? (
+        <RenderErrorBoundary scope="Account overview" compact>
+          <AccountPanel
+            accountId={accountPanelId}
+            accounts={accounts}
+            posts={posts}
+            client={engagementClient}
+            request={authenticatedFetch}
+            onSwitch={(id) => setAccountPanelId(id)}
+            onClose={() => setAccountPanelId("")}
+            onOpenPost={(post, options) => {
+              setAccountPanelId("");
+              openPostDetails(post, options);
+            }}
+            onReconnect={(account) => {
+              setAccountPanelId("");
+              const channel = CHANNELS.find((item) => item.id === account?.platform);
+              if (channel) connect(channel, { reauthId: account.platform_account_id });
+              else goToTab("accounts");
+            }}
+            onRefresh={() => void loadWorkspace(token)}
+            onCreatePost={() => {
+              setAccountPanelId("");
+              openStudio();
+            }}
+          />
+        </RenderErrorBoundary>
+      ) : null}
       {detailPostId ? (
         <PostDetailDrawer
           post={posts.find((item) => item.id === detailPostId) || null}
-          posts={posts}
           accounts={accounts}
           client={engagementClient}
           xEnabled={xEngagementEnabled}

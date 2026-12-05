@@ -65,6 +65,15 @@ def _reject(account_name: str | None, problem: str | None) -> None:
         )
 
 
+def _require_youtube_title(value, account_name: str | None) -> str:
+    title = value.strip() if isinstance(value, str) else ""
+    if not title:
+        _reject(account_name, "Add a YouTube video title.")
+    if len(title) > 100:
+        _reject(account_name, "The YouTube video title must be 100 characters or fewer.")
+    return title
+
+
 def ensure_publishable(post: ScheduledPost) -> None:
     """422 when a scheduled/queued post still has a blocking error (used by update and publish-now)."""
     account = post.connected_account
@@ -121,6 +130,12 @@ def create_post(db: Session, user_id: UUID, payload: PostCreate) -> ScheduledPos
             (payload.post_metadata or {}).get("format"),
         ),
     )
+    metadata = payload.post_metadata
+    if account.platform == "youtube":
+        metadata = dict(metadata or {})
+        metadata["video_title"] = _require_youtube_title(
+            metadata.get("video_title"), account.account_name
+        )
     post = ScheduledPost(
         user_id=user_id,
         connected_account_id=account.id,
@@ -129,7 +144,7 @@ def create_post(db: Session, user_id: UUID, payload: PostCreate) -> ScheduledPos
         scheduled_at=payload.scheduled_at,
         status="scheduled",
         idempotency_key=payload.idempotency_key,
-        post_metadata=payload.post_metadata,
+        post_metadata=metadata,
     )
     db.add(post)
     try:
@@ -595,6 +610,10 @@ def materialize_draft_posts(
                 account.platform, account_media, content, post_metadata.get("format")
             ),
         )
+        if account.platform == "youtube":
+            post_metadata["video_title"] = _require_youtube_title(
+                metadata.get("title"), account.account_name
+            )
         post = ScheduledPost(
             user_id=user_id,
             connected_account_id=account.id,

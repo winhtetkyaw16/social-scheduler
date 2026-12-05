@@ -451,15 +451,7 @@ function useVideoMeta(url, video) {
 function InstagramPreview({ account, caption, capCls, media, format, igCrop, onIgCrop }) {
   const urls = useUrls(media);
   const hasVideo = media.some(isVideo);
-  const initial =
-    format === "Story" ? "story" : format === "Reel / Video" && hasVideo ? "reel" : "feed";
-  const [view, setView] = useState(initial);
-  useEffect(() => {
-    setView(initial);
-  }, [initial]);
-  useEffect(() => {
-    if (view === "reel" && !hasVideo) setView("feed");
-  }, [hasVideo, view]);
+  const view = format === "Story" ? "story" : format === "Reel / Video" ? "reel" : "feed";
   const [idx, setIdx] = useState(0);
   useEffect(() => {
     if (idx >= urls.length) setIdx(0);
@@ -486,12 +478,6 @@ function InstagramPreview({ account, caption, capCls, media, format, igCrop, onI
   const pos = curVid ? "50% 50%" : igObjectPosition(igCrop?.offsets?.[keys[idx]]);
   const label = view === "feed" ? igRatioLabel(box).join(" · ") : "9:16 · 1080×1920";
   const urlCount = urls.length;
-  const fm = (k, txt, show = true) =>
-    show && (
-      <a role="tab" className={view === k ? "on" : ""} onClick={() => setView(k)}>
-        {txt}
-      </a>
-    );
   const stUrl = view === "reel" ? vurl : cur;
   const stVid = view === "reel" ? true : curVid;
   const vSize = vi >= 0 && typeof media[vi] !== "string" ? media[vi].size : 0;
@@ -552,13 +538,6 @@ function InstagramPreview({ account, caption, capCls, media, format, igCrop, onI
   );
   return (
     <div className="igp">
-      <div className="igp-top">
-        <div className="fsw" role="tablist">
-          {fm("feed", "Feed post")}
-          {fm("reel", "Reel", hasVideo)}
-          {fm("story", "Story")}
-        </div>
-      </div>
       {view === "feed" && (
         <>
           {feedCard}
@@ -591,7 +570,6 @@ function InstagramPreview({ account, caption, capCls, media, format, igCrop, onI
           )}
           <p className="igp-cap">
             Shown at Instagram's real proportions.
-            {hasVideo ? " Reel appears because this post has a video." : ""}
           </p>
         </>
       )}
@@ -854,22 +832,10 @@ function GatedPreview({ account, gate, caption, capCls }) {
 }
 
 /** Chrome around a network preview: network name or tabs, label, and the proportion note. */
-function PreviewShell({ net, tabs, view, setView, label, foot, children }) {
+function PreviewShell({ net, label, foot, children }) {
   return (
     <div className="igp cpv">
-      <div className="igp-top">
-        {tabs ? (
-          <div className="fsw" role="tablist">
-            {tabs.map(([k, txt]) => (
-              <a key={k} role="tab" className={view === k ? "on" : ""} onClick={() => setView(k)}>
-                {txt}
-              </a>
-            ))}
-          </div>
-        ) : (
-          <b className="cpv-net">{net}</b>
-        )}
-      </div>
+      <div className="igp-top"><b className="cpv-net">{net}</b></div>
       {children}
       <p className="igp-cap">{foot || `${net} real proportions`}</p>
     </div>
@@ -1097,11 +1063,7 @@ function ThreadsRow({ urls, vids, tiles, cls = "" }) {
 
 function FacebookPreview({ account, caption, capCls, media, format }) {
   const carousel = useCarousel(media);
-  const init = viewFrom(format, { "Reel / Video": "reel", Story: "story" }, "post");
-  const [view, setView] = useState(init);
-  useEffect(() => {
-    setView(init);
-  }, [init]);
+  const view = viewFrom(format, { "Reel / Video": "reel", Story: "story" }, "post");
   const nat = useNatural(carousel.cur, carousel.vid);
   const box = nat ? FIT.fb(nat) : carousel.vid ? 16 / 9 : 1;
   const [t, more] = clip(caption, 110);
@@ -1123,13 +1085,6 @@ function FacebookPreview({ account, caption, capCls, media, format }) {
   return (
     <PreviewShell
       net="Facebook"
-      tabs={[
-        ["post", "Post"],
-        ["reel", "Reel"],
-        ["story", "Story"],
-      ]}
-      view={view}
-      setView={setView}
       label={label}
     >
       {view === "post" && (
@@ -1376,24 +1331,14 @@ function TikTokPreview({ account, caption, media }) {
   );
 }
 
-function YouTubePreview({ account, caption, media, title, format }) {
+function YouTubePreview({ account, media, title, format }) {
   const carousel = useCarousel(media);
-  const init = ["Short", "Reel / Video", "Story"].includes(format) ? "shorts" : "video";
-  const [view, setView] = useState(init);
-  useEffect(() => {
-    setView(init);
-  }, [init]);
+  const view = format === "Short" ? "shorts" : "video";
   const dur = useVideoMeta(carousel.vid ? carousel.cur : "", carousel.vid);
-  const ttl = title || String(caption || "").split("\n")[0];
+  const ttl = title.trim() || "Your video title will appear here.";
   return (
     <PreviewShell
       net="YouTube"
-      tabs={[
-        ["video", "Video"],
-        ["shorts", "Shorts"],
-      ]}
-      view={view}
-      setView={setView}
       label={view === "video" ? "16:9 · 1920×1080" : "9:16 · 1080×1920"}
     >
       {view === "video" ? (
@@ -1532,7 +1477,7 @@ export default function PostPreview({
 
   if (p === "youtube")
     return (
-      <YouTubePreview account={account} caption={cap} media={media} title={title} format={format} />
+      <YouTubePreview account={account} media={media} title={title} format={format} />
     );
 
   if (p === "pinterest") {

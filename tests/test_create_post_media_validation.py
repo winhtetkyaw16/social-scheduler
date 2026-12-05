@@ -30,7 +30,7 @@ def _connect(client, headers, platform):
     return r.json()
 
 
-def _create(client, headers, account, media, fmt):
+def _create(client, headers, account, media, fmt, **metadata):
     return client.post(
         "/api/v1/posts",
         headers=headers,
@@ -42,7 +42,7 @@ def _create(client, headers, account, media, fmt):
                 datetime.now(timezone.utc) + timedelta(hours=1)
             ).isoformat(),
             "idempotency_key": uuid4().hex,
-            "post_metadata": {"format": fmt},
+            "post_metadata": {"format": fmt, **metadata},
         },
     )
 
@@ -89,7 +89,11 @@ def test_create_post_accepts_video_for_youtube(client, auth_headers, monkeypatch
         "app.tasks.publish_post.publish_post_task.apply_async", lambda *a, **k: None
     )
     account = _connect(client, headers, "youtube")
-    r = _create(
-        client, headers, account, ["https://cdn.example.com/clip.mp4"], "Reel / Video"
-    )
+    media = ["https://cdn.example.com/clip.mp4"]
+    for metadata in ({}, {"video_title": "   "}):
+        rejected = _create(client, headers, account, media, "Reel / Video", **metadata)
+        assert rejected.status_code == 422, rejected.text
+        assert "Add a YouTube video title" in rejected.text
+    r = _create(client, headers, account, media, "Reel / Video", video_title="  Video title  ")
     assert r.status_code == 200, r.text
+    assert r.json()["post_metadata"]["video_title"] == "Video title"

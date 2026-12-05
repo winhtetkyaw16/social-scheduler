@@ -42,7 +42,6 @@ import {
   inboxBanners,
   inboxNetworkOptions,
   inboxPane,
-  inboxViewChoice,
   postsPane,
   mapComment,
   networkName,
@@ -50,7 +49,6 @@ import {
   normalizeThread,
   postCaption,
   presentThread,
-  readInboxView,
   replyHint,
   replyPostedToast,
   shortDay,
@@ -60,7 +58,6 @@ import {
   viewOnName,
   viewportTier,
   visibleFeed,
-  writeInboxView,
 } from "./model.js";
 
 function Glyph({ network, size = 16 }) {
@@ -420,14 +417,6 @@ function PostThreadPane({
   );
 }
 
-function storedInboxView() {
-  try {
-    return readInboxView(window.localStorage);
-  } catch {
-    return "";
-  }
-}
-
 export default function InboxPage({
   client,
   accounts = [],
@@ -441,17 +430,7 @@ export default function InboxPage({
   fixtures = null,
 }) {
   const [status, setStatus] = useState("all");
-  const [view, setView] = useState(() => {
-    if (fixtures?.view === "comments" || fixtures?.view === "posts") return fixtures.view;
-    return storedInboxView();
-  });
-  const explicitView = React.useRef(
-    Boolean(
-      fixtures?.view === "comments" ||
-        fixtures?.view === "posts" ||
-        storedInboxView(),
-    ),
-  );
+  const view = "comments";
   const [network, setNetwork] = useState("");
   const [accountId, setAccountId] = useState("");
   const [search, setSearch] = useState("");
@@ -631,16 +610,6 @@ export default function InboxPage({
   }, [listKind, status, network, accountId, query, fixtures, client]);
 
   useEffect(() => {
-    if (view || explicitView.current) return;
-    if (phase === "error") {
-      setView("comments");
-      return;
-    }
-    if (phase !== "ready") return;
-    setView(inboxViewChoice({ stored: "", unread: counts?.unread }));
-  }, [view, phase, counts]);
-
-  useEffect(() => {
     if (view !== "posts" || postPhase !== "ready" || postPane !== "both") return;
     const fromUrl = new URLSearchParams(window.location.search).get("post") || "";
     const fromUrlPost = postItems.find((item) => item.id === fromUrl);
@@ -679,24 +648,6 @@ export default function InboxPage({
       return;
     }
     writePostUrl(selectedPostId);
-  }
-
-  function chooseView(next) {
-    explicitView.current = true;
-    setView(next);
-    setMenu("");
-    if (next === "posts") {
-      setDetailOpen(false);
-      setReplyId(null);
-    } else if (window.history.state?.inboxPost) {
-      writePostUrl("");
-      setPostDetailOpen(false);
-    }
-    try {
-      writeInboxView(window.localStorage, next);
-    } catch {
-      /* The choice still applies for this visit. */
-    }
   }
 
   const selected = items.find((item) => item.id === selectedId) || null;
@@ -933,33 +884,12 @@ export default function InboxPage({
         )}
       </div>
 
-      <div className="eng-seg eng-view-switch" role="tablist" aria-label="Inbox view">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === "comments"}
-          className={view === "comments" ? "is-on" : ""}
-          onClick={() => chooseView("comments")}
-        >
-          Comments
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === "posts"}
-          className={view === "posts" ? "is-on" : ""}
-          onClick={() => chooseView("posts")}
-        >
-          Posts
-        </button>
-      </div>
-
       {(view === "posts" ? postPhase : phase) === "ready" && banners.length ? (
         <div className="eng-banner-stack">
           {banners.map((banner) => (
             <div className="eng-banner" key={banner.id}>
               <span className="eng-banner-icon">
-                <TriangleAlert size={20} />
+                <TriangleAlert size={16} />
               </span>
               <div style={{ flex: 1 }}>
                 <h3>
@@ -970,7 +900,7 @@ export default function InboxPage({
               </div>
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-secondary btn-sm"
                 onClick={() => onReconnect?.(banner.network)}
               >
                 {banner.button}
@@ -1327,7 +1257,6 @@ export default function InboxPage({
                     />
                   </div>
                 </div>
-                <div className="eng-inbox-tip">{canReplyToSelected ? "Press R to reply. " : ""}Press J / K to move between comments.</div>
               </>
             ) : null}
           </div>

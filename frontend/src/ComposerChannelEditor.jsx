@@ -1,5 +1,5 @@
 // Per-channel caption, format, and settings editor inside the composer.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useObjectUrl } from "./objectUrl.js";
 import { ChannelTile } from "./sc/ui.jsx";
 import { createPortal } from "react-dom";
@@ -136,7 +136,8 @@ function ChannelFileThumb({ file, onRemove, onEdit, onDragStart, onDragOver, onD
   );
 }
 
-export function ChannelFormatSelector({ account, format, automatic, onSelect, variant }) {
+export function ChannelFormatSelector({ account, format, automatic, onSelect, variant, disabledFormat, note }) {
+  const noteId = useId();
   const options = formatOptions(account?.platform);
   const known = options.some((option) => option.value === format);
   const value = known ? format : format || options[0]?.value || "Post";
@@ -145,20 +146,29 @@ export function ChannelFormatSelector({ account, format, automatic, onSelect, va
   // "plain": compact select for the Channel options table (no AUTO/CUSTOM badge).
   if (variant === "plain")
     return (
-      <label className="co-sel">
-        <span className="sr-only">
-          Format for {account?.account_name || CHANNEL_UI[account?.platform]?.label || "channel"}
-        </span>
-        <select className="sel" value={value} onChange={(event) => onSelect?.(event.target.value)}>
-          {unknownOption}
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDown aria-hidden="true" size={12} />
-      </label>
+      <div className="co-format">
+        <span className="co-format-label" aria-hidden="true">Format</span>
+        <label className="co-sel">
+          <span className="sr-only">
+            Format for {account?.account_name || CHANNEL_UI[account?.platform]?.label || "channel"}
+          </span>
+          <select
+            className="sel"
+            value={value}
+            aria-describedby={note ? noteId : undefined}
+            onChange={(event) => onSelect?.(event.target.value)}
+          >
+            {unknownOption}
+            {options.map((option) => (
+              <option key={option.value} value={option.value} disabled={option.value === disabledFormat}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown aria-hidden="true" size={12} />
+        </label>
+        {note && <p id={noteId} className="co-format-note">{note}</p>}
+      </div>
     );
   return (
     <label className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold text-slate-500">

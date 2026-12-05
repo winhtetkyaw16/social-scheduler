@@ -1,18 +1,26 @@
 // Row menu and delete confirmation for a scheduled or published post.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Ch, IdAvatar } from "./ui.jsx";
+import { profileUrl } from "../bs/profileUrl.js";
+import { Ch } from "./ui.jsx";
+import { ConfirmDialog, ConfirmPreview } from "../bs/ConfirmDialog.jsx";
+import { CONFIRM_COPY } from "../bs/confirmCopy.js";
 import {
   NETWORK_NAMES,
   networkName,
+  platformOf,
+  postPermalink,
+  TIKTOK_NO_DELETE_NOTE,
   willRemoteDelete,
   deleteCopy,
   canDeletePost,
   rowMenuActions,
   deleteModalBody,
   remoteDeleteFailedMessage,
+  remoteDeleteFailedToast,
   publishedDeleteController,
 } from "../publishedDelete.js";
+import { toastStore } from "../bs/toastModel.js";
 
 export {
   NETWORK_NAMES,
@@ -50,8 +58,8 @@ const ICO = {
 };
 const MENU_W = 168;
 
-/** Ghost "⋯" button + small Edit / Delete dropdown (reuses .pp-menu). Portaled so card overflow never clips it. */
-export function PostRowMenu({ post, account, onEdit, onDelete }) {
+/** The row actions are portaled so the list cannot clip the menu. */
+export function PostRowMenu({ post, onEdit, onDelete }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const btnRef = useRef(null);
@@ -111,7 +119,7 @@ export function PostRowMenu({ post, account, onEdit, onDelete }) {
     setOpen(false);
     fn?.(post);
   };
-  const actions = rowMenuActions(post, account);
+  const actions = rowMenuActions(post);
   const deletable = actions.delete && onDelete;
   const showEdit = actions.edit && onEdit;
   if (!showEdit && !deletable) return null;
@@ -193,33 +201,19 @@ function previewTime(v) {
 export function DeletePostModal({ post, account, request, onClose, onDeleted, onRemoteFailed }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const cancelRef = useRef(null);
   const network = networkName(post, account);
   const remote = willRemoteDelete(post);
-  useEffect(() => {
-    const prev = document.activeElement;
-    const timer = setTimeout(() => cancelRef.current?.focus(), 0);
-    return () => {
-      clearTimeout(timer);
-      try {
-        prev?.focus?.({ preventScroll: true });
-      } catch {
-        /* detached */
-      }
-    };
-  }, []);
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === "Escape" && !busy) {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [busy, onClose]);
+  const deleteInTikTok = post.status === "published" && platformOf(post, account) === "tiktok";
   async function confirm() {
-    if (publishedDeleteController.isBusy(post.id)) return;
+    if (busy || publishedDeleteController.isBusy(post.id)) return;
+    if (deleteInTikTok) {
+      const url = [postPermalink(post), profileUrl(account)].find(
+        (candidate) => /^https:\/\/(?:[a-z0-9-]+\.)*tiktok\.com\//i.test(candidate),
+      );
+      window.open(url || "https://www.tiktok.com/", "_blank", "noopener,noreferrer");
+      onClose();
+      return;
+    }
     setBusy(true);
     setError("");
     const result = await publishedDeleteController.run(request, post);
@@ -234,7 +228,7 @@ export function DeletePostModal({ post, account, request, onClose, onDeleted, on
     }
     if (remote) {
       onClose();
-      onRemoteFailed?.(post, network);
+      onRemoteFailed?.(post, network, result.error);
       return;
     }
     setError(result.error?.message || "Could not delete this post.");
@@ -242,98 +236,54 @@ export function DeletePostModal({ post, account, request, onClose, onDeleted, on
   }
   const when = post.published_at || post.scheduled_at || post.created_at;
   const platform = account?.platform || post.preview_platform;
-  return createPortal(
-    <div className="scd">
-      <div
-        className="modal-wrap sc-del-wrap"
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget && !busy) onClose();
-        }}
-      >
-        <div
-          className="modal sc-del-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="sc-del-title"
-          aria-describedby="sc-del-text"
-        >
-          <div className="sc-del-body">
-            <div className="sc-del-title-row">
-              <h2 id="sc-del-title">Delete this post?</h2>
-              <button
-                type="button"
-                className="pp-x"
-                aria-label="Close"
-                disabled={busy}
-                onClick={onClose}
-              >
-                ×
-              </button>
-            </div>
-            <p id="sc-del-text" className="sm muted">
-              {deleteModalBody(post, network)}
-            </p>
-            <div className="row sc-del-preview">
-              <span className="with-ch">
-                <IdAvatar account={account} size={32} />
-                {!account && platform && <Ch platform={platform} size="sm" />}
-              </span>
-              <div className="grow" style={{ minWidth: 0 }}>
-                <div className="sc-del-who">
-                  <b>{account?.account_name || post.preview_account_name || network}</b>
-                  <span className="xs subtle">{previewTime(when)}</span>
-                </div>
-                <div className="sm sc-clamp1">{post.content || "Untitled post"}</div>
-              </div>
-            </div>
-            {error && (
-              <div role="alert" className="alert error sm" style={{ marginTop: 6 }}>
-                <span className="grow">{error}</span>
-              </div>
-            )}
-          </div>
-          <div className="row sc-del-foot">
-            <button
-              ref={cancelRef}
-              type="button"
-              className="btn btn-secondary"
-              disabled={busy}
-              onClick={onClose}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
-              disabled={busy}
-              onClick={() => void confirm()}
-            >
-              {busy ? "Deleting" : "Delete"}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>,
-    document.body,
+  const media = Array.isArray(post.media_urls) ? post.media_urls[0] : "";
+  const thumb = media && !/\.(mp4|mov|webm|m4v|ogv)(\?|$)/i.test(media) ? media : "";
+  return (
+    <ConfirmDialog
+      title={CONFIRM_COPY.deletePost.title}
+      body={deleteInTikTok ? TIKTOK_NO_DELETE_NOTE : deleteModalBody(post, network)}
+      confirmLabel={deleteInTikTok ? "Open TikTok" : CONFIRM_COPY.deletePost.confirm}
+      tone={deleteInTikTok ? "primary" : "danger"}
+      busyLabel={CONFIRM_COPY.deletePost.busy}
+      busy={busy}
+      error={error}
+      onCancel={() => !busy && onClose()}
+      onConfirm={() => void confirm()}
+    >
+      <ConfirmPreview
+        thumb={thumb}
+        meta={
+          <>
+            {platform && <Ch platform={platform} size="sm" />}
+            <b>{account?.account_name || post.preview_account_name || network}</b>
+            <span>· {previewTime(when)}</span>
+          </>
+        }
+        text={post.content}
+        empty={CONFIRM_COPY.deletePost.empty}
+      />
+    </ConfirmDialog>
   );
 }
 
-/** Dark toast after a failed remote delete. Try again retries the same post via the shared controller. */
-export function DeleteFailedToast({ network, busy, onTryAgain }) {
-  return createPortal(
-    <div className="scd sc-del-toast-layer">
-      <div className="sc-del-toast" role="status">
-        <p>{remoteDeleteFailedMessage(network)}</p>
-        <button
-          type="button"
-          className="sc-del-toast-retry"
-          disabled={busy}
-          onClick={() => void onTryAgain?.()}
-        >
-          Try again
-        </button>
-      </div>
-    </div>,
-    document.body,
-  );
+/**
+ * Error toast after a failed remote delete (shared app toast). "Try again" retries the same post via
+ * the shared controller; a second failure shows the toast again, success runs onDeleted.
+ */
+export function showDeleteFailedToast({ post, network, error, request, onDeleted }) {
+  const { title, message } = remoteDeleteFailedToast(network, error);
+  toastStore.show({
+    kind: "error",
+    title,
+    message,
+    action: {
+      label: "Try again",
+      onClick: async () => {
+        if (!post || publishedDeleteController.isBusy(post.id)) return;
+        const result = await publishedDeleteController.run(request, post);
+        if (result.status === "ok") await onDeleted?.(post, { remote: true, network });
+        else if (result.status === "error") showDeleteFailedToast({ post, network, error: result.error, request, onDeleted });
+      },
+    },
+  });
 }

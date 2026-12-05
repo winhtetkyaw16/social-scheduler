@@ -66,6 +66,7 @@ def _draft(client, headers, accounts, picks=None, crops=None, shared=SHARED):
             "post_format": _fmt(accounts[0]["platform"]) if accounts else "Post",
             "metadata": {
                 "caption": "Audit caption",
+                "title": "Audit video title",
                 "captionMode": "universal",
                 "selectedIds": [a["id"] for a in accounts],
                 "sharedMediaUrls": shared,
@@ -155,12 +156,14 @@ def test_a_e_eight_channels_two_videos_picks_draft_schedule_worker(
         "offsets": [[0.5, 0.5], [0.5, 0.5], [0.2, 0.5], [0.5, 0.5], [0.5, 0.5]],
     }
     assert "ig_crop" not in by_net["facebook"]["post_metadata"]
+    assert by_net["youtube"]["post_metadata"]["video_title"] == "Audit video title"
 
     sent = _run_worker(monkeypatch, ids)
     got = {plat: (media, kw) for plat, media, kw in sent.values()}
     for net, media in expected.items():
         assert got[net][0] == media, net
     assert got["instagram"][1]["ig_crop"]["ratio"] == 0.8
+    assert got["youtube"][1]["video_title"] == "Audit video title"
     assert all("ig_crop" not in got[n][1] for n in expected if n != "instagram")
     for net in expected:
         assert (

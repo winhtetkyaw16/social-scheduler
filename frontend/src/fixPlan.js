@@ -74,6 +74,8 @@ const joinNames = (names) =>
  */
 export function shortMediaProblem(problem) {
   const { title, detail } = problem;
+  if (problem.code === "mixed") return "Choose photos or one video";
+  if (problem.code === "no_video") return "Add a video";
   if (/^too many (items|videos)$/i.test(title) && detail) {
     return detail.replace(/\. Use Fix for me to pick which one\.$/i, ".").replace(/\.$/, "");
   }
@@ -85,9 +87,10 @@ export function shortMediaProblem(problem) {
 
 export function blockingGroups(rows = []) {
   const groups = new Map();
-  const add = (key, account, text) => {
-    if (!groups.has(key)) groups.set(key, { key, accounts: [], text });
+  const add = (key, account, text, addMedia = false) => {
+    if (!groups.has(key)) groups.set(key, { key, accounts: [], text, addMedia });
     const group = groups.get(key);
+    group.addMedia ||= addMedia;
     if (!group.accounts.some((existing) => existing.id === account.id))
       group.accounts.push(account);
   };
@@ -99,7 +102,7 @@ export function blockingGroups(rows = []) {
     for (const pr of row.check?.problems || []) {
       if (many && pr.code === "too_many") continue; // said once, as "allow only 1 video per post"
       const text = shortMediaProblem(pr);
-      add(`${pr.code}:${text}`, row.account, text);
+      add(`${pr.code}:${text}`, row.account, text, ["add_media", "add_video"].includes(pr.action?.id));
     }
   }
   return [...groups.values()].map((group) => {
@@ -112,7 +115,7 @@ export function blockingGroups(rows = []) {
       group.key === "one_video"
         ? `${joinNames(names)} allow${names.length === 1 ? "s" : ""} only 1 video per post`
         : `${joinNames(names)}: ${group.text}`;
-    return { key: group.key, accounts: group.accounts, message };
+    return { key: group.key, accounts: group.accounts, message, addMedia: group.addMedia };
   });
 }
 
@@ -397,28 +400,33 @@ export function videoFormatMessage(format) {
     : "Please include a video for this video post — tick a video for this account, or switch the post type to Post.";
 }
 
+export function isSingleVideo(infos) {
+  return infos?.length === 1 && infos[0]?.kind === "video";
+}
+
 // Format the composer picks by itself from the media an account currently uses. Never picks Story.
 export function autoFormat(platform, infos = []) {
+  if (platform === "instagram") return isSingleVideo(infos) ? "Reel / Video" : "Post";
   const supported = SUPPORTED_FORMATS[platform] || ["Post"];
   const fallback = supported.includes("Post") ? "Post" : supported[0];
   const videos = (infos || []).filter((i) => i?.kind === "video");
   if (!videos.length) return fallback;
-  if (platform === "instagram" && videos.length > 1) return "Post";
   const v = videos[0];
   const vertical = v.height > v.width * 1.15;
   const candidate =
     vertical && platform === "youtube"
       ? "Short"
-      : !vertical && (platform === "instagram" || platform === "facebook")
+      : !vertical && platform === "facebook"
         ? "Post"
         : "Reel / Video";
   return supported.includes(candidate) ? candidate : fallback;
 }
 
-// The user's explicit choice wins. Otherwise the format is derived from the media ticked for that account.
+// A single-video Instagram Post uses the same publishing format as a Reel.
 export function effectiveFormat({ platform, stored, overridden, infos = [] }) {
-  if (overridden && typeof stored === "string" && stored) return stored;
-  return autoFormat(platform, infos);
+  const chosen = overridden && typeof stored === "string" && stored ? stored : autoFormat(platform, infos);
+  if (platform === "instagram" && chosen === "Post" && isSingleVideo(infos)) return "Reel / Video";
+  return chosen;
 }
 
 /** Blocking channel errors that don't depend on files (format, caption, video needed). Shared by the composer and the post panel. */
@@ -430,6 +438,7 @@ export function channelErrors({
   limit = Infinity,
   hasVideo = false,
   mediaCount = 0,
+  videoTitle,
 }) {
   const out = [];
   const chosen = typeof format === "string" ? format.trim() : "";
@@ -446,6 +455,8 @@ export function channelErrors({
       out.push(`This format is not available for ${NETWORK[key] || label || platform}. Choose ${options}.`);
     }
   }
+  if (key === "youtube" && typeof videoTitle === "string" && !videoTitle.trim())
+    out.push("Add a YouTube video title.");
   if (!String(text).trim()) out.push("Add a caption for this channel.");
   if (String(text).length > limit)
     out.push(`Caption is over this channel’s ${limit.toLocaleString()} character limit.`);

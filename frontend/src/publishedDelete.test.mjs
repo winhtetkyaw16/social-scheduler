@@ -6,13 +6,10 @@ import {
   deleteModalBody,
   remoteDeleteFailedMessage,
   rowMenuActions,
-  canShowPublishedDelete,
   TIKTOK_NO_DELETE_NOTE,
   createDeleteController,
 } from "./publishedDelete.js";
 
-const fb = { id: "a1", platform: "facebook", account_name: "Banner K" };
-const tt = { id: "a2", platform: "tiktok", account_name: "Acme Studio" };
 const publishedRemote = {
   id: "p1",
   status: "published",
@@ -69,15 +66,12 @@ test("failed remote-delete toast copy is exact and includes Try-again wording se
   );
 });
 
-test("published row menu is delete-only; TikTok published has no delete or edit", () => {
-  assert.deepEqual(rowMenuActions(publishedRemote, fb), { edit: false, delete: true });
-  assert.deepEqual(rowMenuActions({ ...publishedRemote, preview_platform: "tiktok" }, tt), {
-    edit: false,
-    delete: false,
-  });
-  assert.equal(canShowPublishedDelete(publishedRemote, tt), false);
-  assert.deepEqual(rowMenuActions(scheduled, fb), { edit: true, delete: true });
-  assert.deepEqual(rowMenuActions({ ...scheduled, status: "publishing" }, fb), {
+test("published posts have a Delete row action, including TikTok", () => {
+  const tiktokPost = { ...publishedRemote, preview_platform: "tiktok" };
+  assert.deepEqual(rowMenuActions(publishedRemote), { edit: false, delete: true });
+  assert.deepEqual(rowMenuActions(tiktokPost), { edit: false, delete: true });
+  assert.deepEqual(rowMenuActions(scheduled), { edit: true, delete: true });
+  assert.deepEqual(rowMenuActions({ ...scheduled, status: "publishing" }), {
     edit: true,
     delete: false,
   });
@@ -86,7 +80,7 @@ test("published row menu is delete-only; TikTok published has no delete or edit"
 test("TikTok empty-state note is exact", () => {
   assert.equal(
     TIKTOK_NO_DELETE_NOTE,
-    "TikTok doesn't allow deleting from SocialCastly. You can delete it in the TikTok app.",
+    "To delete this post, open it in the TikTok app.",
   );
 });
 

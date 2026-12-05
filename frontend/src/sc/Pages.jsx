@@ -1,6 +1,6 @@
 // Signed-in pages besides the composer: dashboard, analytics, settings, team, library, and onboarding.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, Bell, CheckCircle2, CreditCard, Settings as SettingsIcon } from "lucide-react";
 import {
   Ch,
   meta,
@@ -21,10 +21,9 @@ import {
 import {
   PostRowMenu,
   DeletePostModal,
-  DeleteFailedToast,
+  showDeleteFailedToast,
   failedBannerText,
 } from "./PostActions.jsx";
-import { publishedDeleteController } from "../publishedDelete.js";
 import markPng from "../assets/brand/socialcastly-mark-256.png";
 import lockupLight from "../assets/brand/socialcastly-lockup-light.png";
 import lockupDark from "../assets/brand/socialcastly-lockup-dark.png";
@@ -134,7 +133,6 @@ function PostRow({ post, account, onOpen, onRetry, onDelete }) {
         )}
         <PostRowMenu
           post={post}
-          account={account}
           onEdit={() => onOpen?.()}
           onDelete={onDelete ? () => onDelete(post) : null}
         />
@@ -248,20 +246,6 @@ export function Dashboard({
 }) {
   const [range, setRange] = useState("week");
   const [deleting, setDeleting] = useState(null);
-  const [deleteFail, setDeleteFail] = useState(null);
-  const [retryingDelete, setRetryingDelete] = useState(false);
-  async function retryFailedDelete() {
-    if (!deleteFail || !request) return;
-    const { post, network } = deleteFail;
-    if (publishedDeleteController.isBusy(post.id)) return;
-    setRetryingDelete(true);
-    const result = await publishedDeleteController.run(request, post);
-    setRetryingDelete(false);
-    if (result.status === "ok") {
-      setDeleteFail(null);
-      onPostDeleted?.(post, { remote: true, network });
-    }
-  }
   const acc = new Map(accounts.map((a) => [a.id, a]));
   const now = new Date();
   const hour = now.getHours();
@@ -477,14 +461,9 @@ export function Dashboard({
           request={request}
           onClose={() => setDeleting(null)}
           onDeleted={(p, info) => onPostDeleted?.(p, info)}
-          onRemoteFailed={(post, network) => setDeleteFail({ post, network })}
-        />
-      )}
-      {deleteFail && (
-        <DeleteFailedToast
-          network={deleteFail.network}
-          busy={retryingDelete}
-          onTryAgain={retryFailedDelete}
+          onRemoteFailed={(post, network, error) =>
+            showDeleteFailedToast({ post, network, error, request, onDeleted: (p, info) => onPostDeleted?.(p, info) })
+          }
         />
       )}
     </>
@@ -876,20 +855,62 @@ export function Settings({
   onLogout,
 }) {
   const tabs = [
-    ["profile", "Profile"],
-    ["billing", "Billing & plan"],
-    ["notifications", "Notifications"],
+    ["profile", "General", <SettingsIcon key="i" size={16} strokeWidth={1.75} />],
+    ["notifications", "Notifications", <Bell key="i" size={16} strokeWidth={1.75} />],
+    ["billing", "Plan and billing", <CreditCard key="i" size={16} strokeWidth={1.75} />],
   ];
   return (
     <>
-      <PageHead title="Settings" sub="Manage your account and workspace preferences." />
-      <Tabs value={tab} onChange={setTab} options={tabs} />
-      {tab === "profile" && (
-        <Profile user={user} dark={dark} setDark={setDark} onLogout={onLogout} />
-      )}
-      {tab === "billing" && <Billing accounts={accounts} posts={posts} />}
-      {tab === "notifications" && <Notifications />}
+      <PageHead
+        title="Settings"
+        sub={user?.workspace_name ? `Workspace settings for ${user.workspace_name.replace(/\.+$/, "")}.` : "Workspace settings."}
+      />
+      <div className="stg">
+        <nav className="st-nav" aria-label="Settings sections">
+          {tabs.map(([id, label, icon]) => (
+            <button
+              type="button"
+              key={id}
+              className={tab === id ? "on" : ""}
+              aria-current={tab === id ? "page" : undefined}
+              onClick={() => setTab?.(id)}
+            >
+              {icon}
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="card st-card">
+          {tab === "profile" && (
+            <Profile user={user} dark={dark} setDark={setDark} onLogout={onLogout} />
+          )}
+          {tab === "billing" && <Billing accounts={accounts} posts={posts} />}
+          {tab === "notifications" && <Notifications user={user} />}
+        </div>
+      </div>
     </>
+  );
+}
+
+function StSection({ title, text, children }) {
+  return (
+    <section className="st-sec">
+      <div className="st-label">
+        <h3>{title}</h3>
+        {text ? <p>{text}</p> : null}
+      </div>
+      <div className="st-body">{children}</div>
+    </section>
+  );
+}
+
+function StField({ label, children, note }) {
+  return (
+    <div className="st-field">
+      <span className="st-flabel">{label}</span>
+      <div className="st-value">{children}</div>
+      {note ? <span className="st-note">{note}</span> : null}
+    </div>
   );
 }
 
@@ -908,164 +929,119 @@ function Profile({ user, dark, setDark, onLogout }) {
     setDark(!!d);
   };
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const opt = (m, label, bg) => (
-    <div
+  const offset = (() => {
+    const mins = -new Date().getTimezoneOffset();
+    const h = Math.trunc(mins / 60);
+    const m = Math.abs(mins % 60);
+    return `UTC${h >= 0 ? "+" : "-"}${Math.abs(h)}${m ? `:${String(m).padStart(2, "0")}` : ""}`;
+  })();
+  const city = tz.split("/").pop().replaceAll("_", " ");
+  const initial = (user?.workspace_name || "W").trim().charAt(0).toUpperCase();
+  const opt = (m, label, cls) => (
+    <button
+      type="button"
       key={m}
-      role="button"
-      className="card"
+      className={`st-theme${mode === m ? " on" : ""}`}
       onClick={() => pick(m)}
       aria-pressed={mode === m}
-      style={{
-        padding: 12,
-        cursor: "pointer",
-        borderColor: mode === m ? "var(--primary)" : undefined,
-        boxShadow: mode === m ? "0 0 0 3px rgba(79,70,229,.3)" : undefined,
-      }}
     >
-      <div
-        style={{ height: 80, borderRadius: 8, background: bg, border: "1px solid var(--border)" }}
-      />
-      <div className="row sm" style={{ marginTop: 8 }}>
-        <span className={`check ${mode === m ? "on" : ""}`} style={{ borderRadius: "50%" }} />
+      <span className={`st-swatch ${cls}`} />
+      <span className="st-theme-label">
+        <span className="st-radio" />
         {label}
-      </div>
-    </div>
+      </span>
+    </button>
   );
   return (
-    <div className="grid" style={{ gridTemplateColumns: "256px 1fr", gap: 32, maxWidth: 896 }}>
-      <div>
-        <h3>Personal info</h3>
-        <p className="sm muted">Shown to teammates on posts and approvals.</p>
-      </div>
-      <div className="card card-pad col" style={{ gap: 16 }}>
-        <div className="row" style={{ gap: 16 }}>
-          <Avatar name={user?.full_name} size={64} />
-          <b>{user?.full_name || "Workspace member"}</b>
+    <>
+      <StSection title="Workspace" text="Shown to your team and on approval emails.">
+        <div className="st-row">
+          <span className="st-logo">{initial}</span>
+          <div className="st-grid">
+            <StField label="Workspace name">{user?.workspace_name || "—"}</StField>
+            <StField label="Your name">{user?.full_name || "—"}</StField>
+          </div>
         </div>
-        <dl className="sc-kv">
-          <dt>Full name</dt>
-          <dd>{user?.full_name || "—"}</dd>
-          <dt>Workspace</dt>
-          <dd>{user?.workspace_name || "—"}</dd>
-          <dt>Timezone</dt>
-          <dd>
-            {tz}
-            <div className="xs subtle">
-              Detected from this browser. Used as the default for scheduling.
-            </div>
-          </dd>
-          <dt>Language</dt>
-          <dd>English</dd>
-        </dl>
-        <span className="xs subtle">You can't edit these details yet.</span>
-      </div>
-      <div>
-        <h3>Appearance</h3>
-        <p className="sm muted">Choose how SocialCastly looks to you.</p>
-      </div>
-      <div className="grid g3" style={{ gap: 14 }}>
-        {opt("light", "Light", "#F9FAFB")}
-        {opt("dark", "Dark", "#0B0F19")}
-        {opt("system", "System", "linear-gradient(90deg,#F9FAFB 50%,#0B0F19 50%)")}
-      </div>
-      <div>
-        <h3>Session</h3>
-      </div>
-      <div className="card card-pad row between">
-        <div>
-          <b>Sign out</b>
-          <div className="sm muted">End this session on this browser.</div>
+        <span className="st-note">You can’t edit these details here yet.</span>
+      </StSection>
+      <StSection title="Time and language" text="Used for your calendar, queue and reports.">
+        <div className="st-grid">
+          <StField label="Time zone" note="Taken from this browser.">
+            {city} ({offset})
+          </StField>
+          <StField label="Language">English</StField>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={onLogout}>
-          Sign out
-        </button>
-      </div>
-    </div>
+      </StSection>
+      <StSection title="Appearance" text="Choose how SocialCastly looks to you.">
+        <div className="st-themes">
+          {opt("light", "Light", "light")}
+          {opt("dark", "Dark", "dark")}
+          {opt("system", "System", "system")}
+        </div>
+      </StSection>
+      <StSection title="Sign-in and safety" text="This browser’s session.">
+        <div className="st-row between">
+          <div>
+            <b className="sm">Sign out</b>
+            <div className="xs subtle">End this session on this browser.</div>
+          </div>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onLogout}>
+            Sign out
+          </button>
+        </div>
+      </StSection>
+    </>
   );
 }
 
 function Billing({ accounts, posts }) {
   const active = accounts.filter((a) => a.is_active !== false).length;
   const scheduled = posts.filter(isLive).length;
-  const box = (label, val) => (
-    <div style={{ background: "rgba(255,255,255,.16)", borderRadius: 10, padding: 12 }}>
-      <div className="xs">{label}</div>
-      <b style={{ fontSize: 16 }}>{val}</b>
-    </div>
-  );
   return (
     <>
-      <div
-        className="grid"
-        style={{ gridTemplateColumns: "minmax(0,1.4fr) minmax(0,1fr)", alignItems: "stretch" }}
-      >
-        <div
-          className="card card-pad col"
-          style={{
-            background: "linear-gradient(135deg,#4F46E5,#7C3AED)",
-            color: "#fff",
-            border: 0,
-          }}
-        >
-          <div className="row between">
-            <span
-              className="badge nodot"
-              style={{ background: "rgba(255,255,255,.2)", color: "#fff" }}
-            >
-              Current plan
-            </span>
-            <span className="sm">No billing connected</span>
-          </div>
+      <StSection title="Your plan" text="What this workspace is on today.">
+        <div className="st-plan">
           <div>
-            <span style={{ fontSize: 20, fontWeight: 600 }}>Self-hosted</span>
-            <span> · no subscription</span>
+            <b>Self-hosted</b>
+            <span className="xs subtle"> · no subscription</span>
           </div>
-          <div className="grid g3" style={{ gap: 12 }}>
-            {box("Channels", active)}
-            {box("Seats", 1)}
-            {box("Scheduled", scheduled)}
-          </div>
-          <span className="xs" style={{ opacity: 0.85 }}>
-            Usage is live from your workspace. Plans and upgrades aren't available in this build.
-          </span>
-        </div>
-        <div className="card card-pad col">
-          <h3>Payment method</h3>
-          <div className="row card" style={{ padding: 12, boxShadow: "none" }}>
-            <span className="badge nodot">—</span>
-            <div className="grow">
-              <b className="sm">No card on file</b>
-              <div className="xs subtle">Billing isn't enabled</div>
+          <div className="st-stats">
+            <div>
+              <span>Channels</span>
+              <b>{active}</b>
+            </div>
+            <div>
+              <span>Seats</span>
+              <b>1</b>
+            </div>
+            <div>
+              <span>Scheduled posts</span>
+              <b>{scheduled}</b>
             </div>
           </div>
-          <h3>Billing email</h3>
-          <span className="sm muted">Not set</span>
+          <span className="st-note">Plans and upgrades aren’t available in this version.</span>
         </div>
-      </div>
-      <div className="card">
-        <div className="card-head">
-          <h2>Invoices</h2>
-        </div>
-        <Empty
-          art="🧾"
-          title="No invoices"
-          text="Invoices will appear here once billing is enabled."
-        />
-      </div>
+      </StSection>
+      <StSection title="Payment method">
+        <span className="sm muted">No card on file. Billing isn’t turned on.</span>
+      </StSection>
+      <StSection title="Invoices">
+        <span className="sm muted">Invoices will show up here once billing is turned on.</span>
+      </StSection>
     </>
   );
 }
 
 const NOTIF_KEY = "socialcastly_notification_prefs";
 const NOTIF_ROWS = [
-  ["failed", "Post failed to publish", "When a post couldn't be published"],
-  ["published", "Post published", "Confirmation each time a post goes live"],
-  ["approval_requested", "Approval requested", "A teammate submits a draft for your review"],
-  ["approval_decision", "Approval decision", "Your draft is approved, rejected or needs changes"],
-  ["reconnect", "Channel needs reconnecting", "When a channel needs to be reconnected"],
-  ["digest", "Weekly performance digest", "Every Monday at 9:00 AM"],
+  ["failed", "A post couldn’t go out", "We’ll tell you what happened and how to fix it"],
+  ["published", "A post went out", "Each time a post is published"],
+  ["approval_requested", "A post needs my approval", "When someone sends a post for review"],
+  ["approval_decision", "My post was reviewed", "Approved, turned down, or changes asked"],
+  ["reconnect", "A channel needs reconnecting", "So scheduled posts don’t stop"],
+  ["digest", "Weekly summary", "Mondays at 9 AM"],
 ];
-function Notifications() {
+function Notifications({ user }) {
   const [prefs, setPrefs] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(NOTIF_KEY)) || {};
@@ -1087,69 +1063,52 @@ function Notifications() {
       }
       return n;
     });
-  const Tog = ({ k }) => {
+  const Tog = ({ k, label }) => {
     const on = k.includes(".") ? get(...k.split(".")) : (prefs[k] ?? false);
     return (
       <span
         className={`toggle ${on ? "on" : ""}`}
         role="switch"
         aria-checked={on}
+        aria-label={label}
         tabIndex={0}
         onClick={() => flip(k)}
+        onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), flip(k))}
         style={{ cursor: "pointer" }}
       />
     );
   };
+  const list = (channel) =>
+    NOTIF_ROWS.map(([k, t, d]) => (
+      <div className="st-toggle-row" key={`${k}.${channel}`}>
+        <div>
+          <b className="sm">{t}</b>
+          <div className="xs subtle">{d}</div>
+        </div>
+        <Tog k={`${k}.${channel}`} label={t} />
+      </div>
+    ));
   return (
     <>
-      <div className="alert info sm">
+      <div className="st-banner">
         {navIcons.alert}
-        <div className="grow">
-          Preferences are saved in this browser only — notification delivery isn't wired to the
-          server yet.
-        </div>
+        <span>These choices are saved in this browser for now. Sending them is coming soon.</span>
       </div>
-      <div className="card">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Event</th>
-              <th>Email</th>
-              <th>In-app</th>
-              <th>Push</th>
-            </tr>
-          </thead>
-          <tbody>
-            {NOTIF_ROWS.map(([k, t, d]) => (
-              <tr key={k}>
-                <td>
-                  <b className="sm">{t}</b>
-                  <div className="xs subtle">{d}</div>
-                </td>
-                <td>
-                  <Tog k={`${k}.email`} />
-                </td>
-                <td>
-                  <Tog k={`${k}.inapp`} />
-                </td>
-                <td>
-                  <Tog k={`${k}.push`} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="card card-pad row between">
-        <div>
-          <b>Quiet hours</b>
-          <div className="sm muted">
-            Pause push notifications 10:00 PM – 7:00 AM (
-            {Intl.DateTimeFormat().resolvedOptions().timeZone})
+      <StSection title="Email me when" text={user?.email ? `Sent to ${user.email}` : "Sent to your sign-in email"}>
+        {list("email")}
+      </StSection>
+      <StSection title="In the app" text="The bell at the top of every page.">
+        {list("inapp")}
+      </StSection>
+      <StSection title="Quiet hours" text={`10 PM – 7 AM, ${Intl.DateTimeFormat().resolvedOptions().timeZone}`}>
+        <div className="st-toggle-row">
+          <div>
+            <b className="sm">Pause phone alerts at night</b>
+            <div className="xs subtle">Problems with posts still come through by email</div>
           </div>
+          <Tog k="quiet" label="Quiet hours" />
         </div>
-        <Tog k="quiet" />
-      </div>
+      </StSection>
     </>
   );
 }

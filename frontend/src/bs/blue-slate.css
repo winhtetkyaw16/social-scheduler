@@ -1,0 +1,108 @@
+/*
+ * Blue-slate redesign: shared chrome on top of design-scoped.css / sc-shell.css.
+ * Loaded last. Tokens live in theme/tokens.css. The Create post preview (.c2-pv) is excluded:
+ * Win asked for the preview to stay exactly as it was (see theme/preview-legacy.css).
+ */
+
+/* shell */
+.scd .app { grid-template-columns: var(--sidebar-w) minmax(0, 1fr); background: linear-gradient(to right, var(--side) calc(var(--sidebar-w) - 1px), var(--side-line) calc(var(--sidebar-w) - 1px) var(--sidebar-w), transparent var(--sidebar-w)); }
+.scd .sc-sidebar { overflow: hidden; }
+.scd .content { padding: 24px 32px 40px; gap: 16px; max-width: none; }
+.scd .page-head { align-items: flex-end; margin-bottom: 4px; }
+.scd .page-head h1, :where(.scd) h1 { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.scd .page-head p { color: var(--text-3); margin-top: 2px; font-size: 14px; }
+:where(.scd) h2, :where(.scd) h3 { font-size: 14px; line-height: 20px; font-weight: 600; }
+.scd .num, .scd .tnum { font-variant-numeric: tabular-nums; }
+
+/* buttons: 32px, 8px radius, one solid blue primary */
+.scd .btn { height: 32px; padding: 0 12px; gap: 8px; border-radius: 8px; font-size: 14px; }
+.scd .btn:focus-visible { box-shadow: 0 0 0 3px var(--focus-ring); }
+.scd .btn-primary, .scd .btn-grad { background: var(--grad); border: 1px solid transparent; color: #fff; filter: none; }
+.scd .btn-primary:hover:not(:disabled), .scd .btn-grad:hover:not(:disabled) { background: var(--grad-hover); border-color: transparent; filter: none; }
+html.dark .scd .btn-primary:hover, html.dark .scd .btn-grad:hover { filter: none; }
+.scd .btn-secondary { background: var(--surface); border-color: var(--border-strong); color: var(--text); box-shadow: var(--shadow-sm); }
+.scd .btn-secondary:hover { background: var(--surface-2); }
+.scd .btn-danger { background: var(--surface); color: var(--error); border-color: var(--error-border); }
+.scd .btn-danger:hover { background: var(--error-soft); filter: none; }
+.scd .btn-sm { height: 28px; padding: 0 10px; font-size: 12px; line-height: 16px; gap: 6px; }
+.scd .btn-lg { height: 40px; padding: 0 16px; font-size: 14px; }
+.scd .btn-icon { width: 32px; padding: 0; }
+.scd .btn-sm.btn-icon { width: 28px; }
+.scd .pop .btn-primary, .scd .fe .btn-grad, .scd .c2 .btn-grad, .scd .c2 .c2-pbtn { background: var(--primary); color: #fff; border: 1px solid var(--primary); }
+.scd .c2 { --g: var(--grad); --gt: #fff; }
+.scd.dark .c2, html.dark .scd .c2, [data-theme=dark] .scd .c2 { --g: var(--grad); --gt: #fff; }
+/* the preview keeps the old composer accent */
+.scd .c2 .c2-pv, .scd.dark .c2 .c2-pv, html.dark .scd .c2 .c2-pv, [data-theme=dark] .scd .c2 .c2-pv { --g: linear-gradient(135deg,#4F46E5,#7C3AED); --gt: #fff; }
+
+/* cards, inputs, pills, tabs */
+.scd .card { border-radius: 8px; box-shadow: var(--shadow-sm); }
+.scd .card-head { min-height: 52px; padding: 0 20px; }
+.scd .card-head h2, .scd .card-head h3 { font-size: 14px; font-weight: 600; }
+.scd .input, .scd .select, .scd textarea.input { height: 36px; border-radius: 8px; border-color: var(--border); box-shadow: var(--shadow-sm); }
+.scd textarea.input { height: auto; }
+.scd .input:focus, .scd .select:focus, .scd textarea.input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-ring); }
+.scd .badge { border-radius: 6px; height: 24px; padding: 0 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); }
+.scd .badge.nodot { height: auto; padding: 0 6px; line-height: 16px; border-radius: 4px; }
+.scd .b-success { background: var(--success-soft); color: var(--success); border-color: var(--success-border); }
+.scd .b-warning { background: var(--warning-soft); color: var(--warning); border-color: var(--warning-border); }
+.scd .b-error { background: var(--error-soft); color: var(--error); border-color: var(--error-border); }
+.scd .b-primary { background: var(--primary-soft); color: var(--primary-soft-text); border-color: var(--primary-soft-border); }
+.scd .tabs { gap: 20px; }
+.scd .tabs a { padding: 10px 0; }
+.scd .seg { background: var(--surface-3); padding: 2px; border-radius: 8px; }
+html.dark .scd .seg { background: var(--bg); }
+.scd .seg a { height: 26px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 6px; color: var(--text-3); }
+.scd .seg a.active { background: var(--surface); color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgba(15,23,42,.08); }
+html.dark .scd .seg a.active { background: var(--surface-3); box-shadow: none; }
+.scd .alert.error, .scd .alert-error { background: var(--error-soft); color: var(--error); border: 1px solid var(--error-border); }
+.scd .avatar { border-radius: 50%; }
+.scd .empty .art { border-radius: 8px; background: var(--surface-3); color: var(--text-3); }
+
+/* Shared blue-slate pieces used by the new screens. */
+.scd .bs-pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; line-height: 16px; font-weight: 500; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.scd .bs-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.scd .bs-pill.nodot::before { display: none; }
+.scd .bs-pill.is-blue { background: var(--primary-soft); color: var(--primary-soft-text); border-color: var(--primary-soft-border); }
+.scd .bs-pill.is-green { background: var(--success-soft); color: var(--success); border-color: var(--success-border); }
+.scd .bs-pill.is-amber { background: var(--warning-soft); color: var(--warning); border-color: var(--warning-border); }
+.scd .bs-pill.is-red { background: var(--error-soft); color: var(--error); border-color: var(--error-border); }
+.scd .bs-cnt { font-size: 12px; line-height: 16px; font-weight: 500; padding: 0 6px; border-radius: 6px; background: var(--primary-soft); color: var(--primary-soft-text); border: 1px solid var(--primary-soft-border); font-variant-numeric: tabular-nums; }
+.scd .bs-cnt.is-grey { background: var(--surface-3); color: var(--text-3); border-color: transparent; }
+.scd .bs-link { color: var(--link); font-weight: 500; display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font-size: 14px; cursor: pointer; }
+.scd .bs-link:hover { text-decoration: underline; }
+.scd .bs-ch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 20px; border-bottom: 1px solid var(--border); }
+.scd .bs-ch h2 { font-size: 14px; line-height: 20px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.scd .bs-insight { display: flex; gap: 8px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--border); background: var(--surface-2); font-size: 12px; line-height: 16px; color: var(--text-2); min-height: 48px; }
+.scd .bs-insight svg { color: var(--link); flex: none; }
+.scd .bs-na { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 28px 20px; color: var(--text-3); font-size: 12px; line-height: 16px; }
+.scd .bs-na b { color: var(--text-2); font-size: 14px; line-height: 20px; font-weight: 500; }
+.scd .bs-na svg { color: var(--text-4); }
+.scd .bs-seg { display: inline-flex; background: var(--surface-3); padding: 2px; border-radius: 8px; border: 1px solid var(--border); }
+html.dark .scd .bs-seg { background: var(--bg); }
+.scd .bs-seg button { height: 26px; padding: 0 10px; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; color: var(--text-3); font-weight: 500; font-size: 14px; background: transparent; border: 0; }
+.scd .bs-seg.sm button { height: 22px; padding: 0 8px; font-size: 12px; line-height: 16px; }
+.scd .bs-seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(15,23,42,.08); }
+html.dark .scd .bs-seg button.on { background: var(--surface-3); box-shadow: none; }
+.scd .bs-seg .n { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text-3); background: var(--border); padding: 0 5px; border-radius: 4px; font-variant-numeric: tabular-nums; }
+.scd .bs-ibtn { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--text-4); background: transparent; border: 0; }
+.scd .bs-ibtn:hover { background: var(--surface-2); color: var(--text); }
+.scd .bs-grid { display: grid; grid-template-columns: minmax(0, 1fr) var(--rail-w); gap: 16px; align-items: start; }
+.scd .bs-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.scd .bs-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.scd .bs-kpi { padding: 16px 20px; display: flex; justify-content: space-between; align-items: flex-end; min-height: 104px; gap: 8px; }
+.scd .bs-kl { color: var(--text-3); font-weight: 500; }
+.scd .bs-kv { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.scd .bs-kd { font-size: 12px; line-height: 16px; color: var(--text-3); margin-top: 2px; }
+.scd .bs-kd .up { color: var(--success); font-weight: 500; }
+.scd .bs-kd .down { color: var(--text-2); font-weight: 500; }
+@media (max-width: 1279px) { .scd .bs-grid { grid-template-columns: minmax(0, 1fr); } }
+/* Phone / tablet: the sidebar is hidden (drawer instead), so the page takes the full width. */
+@media (max-width: 1023px) { .scd .app { grid-template-columns: minmax(0, 1fr); background: none; } }
+@media (max-width: 1023px) { .scd .bs-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .scd .content { padding: 16px; } }
+
+/* Keep the Create post preview exactly as before: restore the old control sizes inside it. */
+.scd .c2-pv .btn { height: 40px; padding: 0 16px; border-radius: var(--r-md); font-size: var(--fs-sm); gap: 8px; }
+.scd .c2-pv .btn-sm { height: 32px; padding: 0 12px; font-size: var(--fs-sm); gap: 8px; line-height: inherit; }
+.scd .c2-pv .btn:focus-visible { box-shadow: 0 0 0 3px rgba(79,70,229,.3); }
+.scd .c2-pv .badge { border-radius: var(--r-full); height: auto; padding: 2px 8px; border: 0; }
+.scd .c2-pv .avatar { border-radius: 50%; }
